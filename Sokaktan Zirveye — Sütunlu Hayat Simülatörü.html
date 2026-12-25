@@ -1,0 +1,2750 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sokaktan Zirveye — Sütunlu Hayat Simülatörü</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: #0b1120;
+    color: #f1f5f9;
+    min-height: 100dvh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .panel {
+    background: #131c2e;
+    border: 1px solid #243249;
+    border-radius: 16px;
+  }
+  .task-btn {
+    background: #1a253b;
+    border: 1px solid #2a3a56;
+    border-radius: 12px;
+    transition: transform 0.08s ease, background-color 0.14s ease, border-color 0.14s ease;
+  }
+  .task-btn:hover:not(:disabled) {
+    background: #21304d;
+    border-color: #38bdf8;
+  }
+  .task-btn:active:not(:disabled) { transform: scale(0.975); }
+  .task-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .bar-fill { transition: width 0.25s ease; }
+  .tab-btn.active {
+    background: #0ea5e9;
+    color: #082f49;
+    font-weight: 800;
+  }
+  .scroll-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+</style>
+</head>
+<body class="p-2.5 sm:p-3 flex flex-col gap-2.5 max-w-[1360px] mx-auto">
+
+  <!-- TOP STATUS BAR -->
+  <header class="panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap leading-tight">
+          <span class="text-sm sm:text-base font-black tracking-tight text-white">Sokaktan Zirveye</span>
+          <span id="profileChip" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600/80 text-sky-200">Oyuncu • 10 Yaş</span>
+          <span id="seasonChip" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-amber-200">İlkbahar</span>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-400 flex-wrap mt-0.5">
+          <span id="dayTxt" class="text-sky-300 font-bold tabular-nums">01/01/2000</span>
+          <span>•</span>
+          <span id="clockTxt" class="tabular-nums">12:00:00</span>
+          <button id="fastForwardBtn" class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px] font-bold text-sky-200 hover:bg-sky-500/30">İlerlet</button>
+          <span>•</span>
+          <span id="rankBadge" class="text-amber-300 font-bold">Sokakta</span>
+          <span>•</span>
+          <span id="housingBadge" class="text-slate-300">Park Bankı</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Survival Bars -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-x-3.5 gap-y-1.5 flex-1 min-w-[230px] max-w-[460px]">
+      <div>
+        <div class="flex justify-between text-[10px] font-bold text-rose-300"><span>Sağlık</span><span id="hpVal">100</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-0.5"><div id="hpBar" class="bar-fill h-full bg-rose-500 rounded-full" style="width:100%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-bold text-amber-300"><span>Açlık</span><span id="hgVal">85</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-0.5"><div id="hgBar" class="bar-fill h-full bg-amber-400 rounded-full" style="width:85%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-bold text-sky-300"><span>Enerji</span><span id="enVal">90</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-0.5"><div id="enBar" class="bar-fill h-full bg-sky-400 rounded-full" style="width:90%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-bold text-emerald-300"><span>Moral</span><span id="mrVal">75</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-0.5"><div id="mrBar" class="bar-fill h-full bg-emerald-400 rounded-full" style="width:75%"></div></div>
+      </div>
+    </div>
+
+    <!-- Money & Actions -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <div class="bg-emerald-500/15 border border-emerald-500/35 rounded-xl px-3 py-1.5 text-sm font-black text-emerald-300 tabular-nums">
+        ₺<span id="cashVal">0</span>
+      </div>
+      <div id="debtPill" class="hidden bg-rose-500/15 border border-rose-500/40 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-rose-300 tabular-nums" title="Toplam Borç">
+        Borç: ₺<span id="debtVal">0</span>
+      </div>
+      <div id="wantedPill" class="hidden bg-red-600/20 border border-red-500/50 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-red-300 tabular-nums" title="Aranma Seviyesi">
+        Aranma: %<span id="wantedVal">0</span>
+      </div>
+      <div class="bg-amber-500/15 border border-amber-500/30 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-amber-300 tabular-nums" title="Saygınlık Puanı">
+        ★ <span id="repVal">0</span>
+      </div>
+      <button id="openSocialBtn" class="task-btn px-2.5 py-1.5 text-xs font-bold text-pink-300">Sosyal</button>
+      <button id="openPolBtn" class="task-btn px-2.5 py-1.5 text-xs font-bold text-purple-300">Siyaset</button>
+      <button id="openQuestBtn" class="task-btn px-2.5 py-1.5 text-xs font-bold text-slate-100 relative">
+        Görevler
+        <span id="questDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-900"></span>
+      </button>
+      <button id="openLbBtn" class="task-btn px-2.5 py-1.5 text-xs font-bold text-slate-100">Sıralama</button>
+      <button id="openShopBtn" class="task-btn px-2.5 py-1.5 text-xs font-bold text-amber-300">Mağaza</button>
+      <button id="muteBtn" class="task-btn px-2 py-1.5 text-xs font-bold" title="Sesi aç/kapat">🔊</button>
+    </div>
+  </header>
+
+  <!-- 3-COLUMN LANDSCAPE WORKSPACE -->
+  <main class="grid grid-cols-1 md:grid-cols-3 gap-2.5 flex-1 min-h-0">
+
+    <!-- COLUMN 1: PARA KAZAN & İŞLER -->
+    <section class="panel p-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+        <h2 class="text-xs font-black uppercase tracking-wider text-emerald-300">1. Para Kazan & İşler</h2>
+        <span id="workCountTxt" class="text-[10px] font-semibold text-slate-400">Tıkla & İlerle</span>
+      </div>
+      <div id="workList" class="flex flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+    </section>
+
+    <!-- COLUMN 2: YAŞAM, TEZGAH, MARKET, EMLAK, EĞİTİM & BANKA -->
+    <section class="panel p-3 flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between border-b border-slate-700/70 pb-2 gap-1.5">
+        <h2 class="text-xs font-black uppercase tracking-wider text-sky-300">2. Yaşam & Finans</h2>
+        <div class="flex flex-wrap bg-slate-900 rounded-lg p-0.5 gap-0.5">
+          <button data-sub="needs" class="sub-tab tab-btn active px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">İhtiyaç</button>
+          <button data-sub="stock" class="sub-tab tab-btn px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">Tezgah</button>
+          <button data-sub="upgrades" class="sub-tab tab-btn px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">Market</button>
+          <button data-sub="estate" class="sub-tab tab-btn px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">Emlak</button>
+          <button data-sub="edu" class="sub-tab tab-btn px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">Eğitim</button>
+          <button id="bankTabBtn" data-sub="bank" class="sub-tab tab-btn hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold text-slate-300">Banka</button>
+        </div>
+      </div>
+      <div id="needsList" class="sub-pane flex flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+      <div id="stockPane" class="sub-pane hidden flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+      <div id="upgradeList" class="sub-pane hidden flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+      <div id="estatePane" class="sub-pane hidden flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+      <div id="eduList" class="sub-pane hidden flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+      <div id="bankPane" class="sub-pane hidden flex-col gap-2 overflow-y-auto scroll-thin pr-0.5 max-h-[560px]"></div>
+    </section>
+
+    <!-- COLUMN 3: DURUM, OLAYLAR & İLERLEME -->
+    <section class="panel p-3 flex flex-col gap-2.5">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+        <h2 class="text-xs font-black uppercase tracking-wider text-amber-300">3. İlerleme & Olaylar</h2>
+        <button id="resetBtn" class="text-[10px] font-bold text-slate-400 hover:text-rose-300">Sıfırla</button>
+      </div>
+
+      <!-- Rank Progress Card -->
+      <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span class="text-slate-300">Sonraki Hedef:</span>
+          <span id="nextRankTxt" class="text-amber-300">Geri Dönüşümcü</span>
+        </div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+          <div id="rankBar" class="bar-fill h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full" style="width:10%"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+          <span>Toplam Kazanç: <strong class="text-slate-200 tabular-nums" id="totalEarnedTxt">₺0</strong></span>
+          <span id="rankTargetTxt" class="tabular-nums">₺150</span>
+        </div>
+      </div>
+
+      <!-- Net Worth / Passive / Trust Summary -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-2 py-1.5">
+          <div class="text-[9px] uppercase font-bold text-slate-400">Net Servet</div>
+          <div id="netWorthVal" class="text-xs font-black text-sky-300 tabular-nums">₺0</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-2 py-1.5">
+          <div class="text-[9px] uppercase font-bold text-slate-400">Günlük Net</div>
+          <div id="passiveVal" class="text-xs font-black text-emerald-300 tabular-nums">₺0/g</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl px-2 py-1.5">
+          <div class="text-[9px] uppercase font-bold text-slate-400">Esnaf Güv.</div>
+          <div id="trustVal" class="text-xs font-black text-amber-300 tabular-nums">0/100</div>
+        </div>
+      </div>
+
+      <!-- Justice / Wanted / Debt Card -->
+      <div id="justiceCard" class="hidden bg-rose-950/50 border border-rose-500/45 rounded-xl p-2.5 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-[11px] font-extrabold text-rose-200">
+          <span id="justiceTitle">Adli Durum</span>
+          <span id="justiceBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 tabular-nums"></span>
+        </div>
+        <div id="justiceDesc" class="text-[10px] text-slate-200 leading-snug"></div>
+        <button id="openJusticeBtn" class="task-btn w-full py-1.5 text-[11px] font-bold text-amber-200 border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25">Borç & Taksit Yönetimi</button>
+      </div>
+
+      <!-- Active Random Event Box -->
+      <div id="eventBox" class="hidden bg-amber-500/10 border border-amber-400/45 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="text-xs font-extrabold text-amber-200" id="eventTitle">Sokak Olayı</div>
+        <p class="text-[11px] text-slate-200 leading-snug" id="eventDesc"></p>
+        <div id="eventChoices" class="grid grid-cols-1 gap-1.5"></div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="flex-1 bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 flex flex-col min-h-[150px] max-h-[250px]">
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Aktivite Günlüğü</div>
+          <span id="liveRateBadge" class="text-[9px] font-bold text-emerald-400">● Çevrimiçi</span>
+        </div>
+        <div id="logList" class="flex flex-col gap-1 overflow-y-auto scroll-thin text-[11px] leading-snug pr-1"></div>
+      </div>
+
+      <!-- Rewarded Ad Card -->
+      <button id="quickAdBtn" class="task-btn w-full p-2.5 flex items-center justify-between border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20">
+        <div class="text-left">
+          <div class="text-xs font-extrabold text-emerald-300">Reklam İzle — Acil Destek</div>
+          <div class="text-[10px] text-slate-300">AdMob ödüllü reklam simülasyonu</div>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-xs shrink-0">+₺150</div>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- FOOTER BANNER AD SIMULATION -->
+  <footer id="bannerAd" class="panel px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-400">
+    <span><strong class="text-slate-200">AdMob Banner Alanı</strong> · Ücretsiz sürüm (Google Play Store)</span>
+    <button id="bannerRemoveBtn" class="text-sky-400 font-bold hover:underline">Reklamları Kaldır</button>
+  </footer>
+
+  <!-- MODAL: Generic (Quests / Leaderboard / Shop / Justice / Construction / Business) -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[490px] max-h-[86dvh] overflow-y-auto p-4 sm:p-5 shadow-2xl scroll-thin">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 id="modalTitle" class="text-base font-black text-white"></h3>
+          <p id="modalSub" class="text-[11px] text-slate-400"></p>
+        </div>
+        <button id="modalCloseBtn" class="task-btn w-8 h-8 flex items-center justify-center text-xs font-bold">✕</button>
+      </div>
+      <div id="modalBody" class="flex flex-col gap-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Rewarded Ad Simulation -->
+  <div id="adModal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[340px] p-5 text-center shadow-2xl">
+      <div class="inline-block px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase mb-2">
+        AdMob Ödüllü Reklam Simülasyonu
+      </div>
+      <div id="adTitle" class="text-sm font-extrabold text-white mt-1">Ödül hazırlanıyor...</div>
+      <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-4">
+        <div id="adBar" class="h-full bg-emerald-400 transition-all duration-100" style="width:0%"></div>
+      </div>
+      <div id="adTimer" class="text-xs font-bold text-slate-300 mt-2">3 saniye</div>
+    </div>
+  </div>
+
+  <!-- MODAL: Game Over -->
+  <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[350px] p-5 text-center border-rose-500/50 shadow-2xl">
+      <h3 class="text-xl font-black text-white">Bitkin Düştün!</h3>
+      <p id="goReason" class="text-xs text-slate-300 mt-1">Sağlığın veya enerjin tükendi.</p>
+      <div class="grid grid-cols-2 gap-2 my-4">
+        <div class="bg-slate-900 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400 font-bold uppercase">Ulaşılan Gün</div>
+          <div id="goDay" class="text-xl font-black text-white">1</div>
+        </div>
+        <div class="bg-slate-900 rounded-xl p-2.5">
+          <div class="text-[10px] text-emerald-300 font-bold uppercase">En Çok Net Servet</div>
+          <div id="goBest" class="text-xl font-black text-emerald-300">₺0</div>
+        </div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="reviveBtn" class="task-btn w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs border-none">
+          Reklam İzle ve Devam Et (+%65 Barlar)
+        </button>
+        <button id="restartBtn" class="task-btn w-full py-2 text-xs font-bold text-white">Baştan Başla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Character Creation (First Launch / Reset) -->
+  <div id="setupModal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[400px] p-5 sm:p-6 shadow-2xl border-sky-500/40">
+      <div class="text-center mb-4">
+        <div class="inline-block px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-2">
+          Yeni Hayat (Online)
+        </div>
+        <h2 class="text-xl font-black text-white">Sokaktan Zirveye</h2>
+        <p class="text-xs text-slate-400 mt-1">10 yaşında, cebinde ₺0 ile sokakta hayata başlıyorsun.</p>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div>
+          <label for="setupNameInput" class="block text-[11px] font-bold text-slate-300 mb-1">Oyuncu İsmi <span class="text-[10px] text-slate-400 font-normal">(min 2 harf, rakam/özel karakter yok)</span></label>
+          <input id="setupNameInput" type="text" maxlength="20" placeholder="Örn: Deniz, Efe, Zeynep"
+            class="w-full rounded-xl bg-slate-900 border border-slate-600 px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400">
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold text-slate-300 mb-1">Doğum Günü <span class="text-sky-300 font-normal">(Sadece Gün & Ay)</span></div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="setupBirthDay" class="rounded-xl bg-slate-900 border border-slate-600 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-400"></select>
+            <select id="setupBirthMonth" class="rounded-xl bg-slate-900 border border-slate-600 px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-400">
+              <option value="1">Ocak</option><option value="2">Şubat</option><option value="3">Mart</option>
+              <option value="4">Nisan</option><option value="5">Mayıs</option><option value="6">Haziran</option>
+              <option value="7">Temmuz</option><option value="8">Ağustos</option><option value="9">Eylül</option>
+              <option value="10">Ekim</option><option value="11">Kasım</option><option value="12">Aralık</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold text-slate-300 mb-1.5">Cinsiyet</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-gender="Erkek" class="gender-btn task-btn py-2 text-xs font-bold text-slate-200 border-sky-400 bg-sky-500/20">Erkek</button>
+            <button type="button" data-gender="Kadın" class="gender-btn task-btn py-2 text-xs font-bold text-slate-200">Kadın</button>
+            <button type="button" data-gender="Diğer" class="gender-btn task-btn py-2 text-xs font-bold text-slate-200">Belirtme</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 text-center bg-slate-900/80 border border-slate-700/70 rounded-xl p-2 text-[11px]">
+          <div><div class="text-[9px] text-slate-400 font-bold uppercase">Tarih</div><div class="font-black text-sky-300">01/01/2000</div></div>
+          <div><div class="text-[9px] text-slate-400 font-bold uppercase">Para</div><div class="font-black text-emerald-300">₺0</div></div>
+          <div><div class="text-[9px] text-slate-400 font-bold uppercase">Yaş</div><div id="setupAgeBox" class="font-black text-amber-300">10</div></div>
+        </div>
+
+        <button id="startLifeBtn" type="button" class="task-btn w-full py-3 mt-1 bg-gradient-to-r from-emerald-400 to-sky-400 hover:brightness-110 text-slate-950 font-black text-sm border-none">
+          Hayata Başla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 18+ Unlock Celebration -->
+  <div id="unlock18Modal" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[390px] p-5 text-center border-emerald-400/50 shadow-2xl">
+      <div class="inline-block px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider mb-2">
+        Yeni Özellikler Açıldı!
+      </div>
+      <h3 class="text-xl font-black text-white">18 Yaşına Girdin!</h3>
+      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">Artık reşitsin. Tüm ana sistemler açıldı:</p>
+      <div class="text-left bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 mt-3 flex flex-col gap-1.5 text-xs text-slate-200">
+        <div>🏦 <strong class="text-emerald-300">Banka & Borsa:</strong> Vadeli hesap, kredi, döviz, altın ve kripto</div>
+        <div>💼 <strong class="text-sky-300">Sigortalı İşler:</strong> Çıraklık tecrübenle +%40'a kadar maaş bonusu</div>
+        <div>🏠 <strong class="text-amber-300">Emlak & İşletme:</strong> 1+1'den 4+1'e evler, arsa, inşaat ve işletmeler</div>
+        <div>🎓 <strong class="text-purple-300">Üniversite:</strong> Lise mezunlarına 10 kariyer bölümü</div>
+      </div>
+      <button id="closeUnlock18Btn" class="task-btn w-full py-2.5 mt-4 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs border-none">Harika, Devam Et!</button>
+    </div>
+  </div>
+
+  <!-- MODAL: Prison (Cezaevi) with Bulk Activity Mode Selector -->
+  <div id="prisonModal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[420px] p-5 border-red-500/50 shadow-2xl">
+      <div class="text-center">
+        <div class="inline-block px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 text-[10px] font-bold uppercase tracking-wider mb-2">
+          Cezaevi
+        </div>
+        <h3 class="text-lg font-black text-white">Cezaevindesin</h3>
+        <p id="prisonReason" class="text-[11px] text-slate-300 mt-1"></p>
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5 text-center bg-slate-900/80 border border-slate-700/70 rounded-xl p-2 my-3 text-[11px]">
+        <div><div class="text-[9px] text-slate-400 font-bold uppercase">Kalan</div><div id="prDaysLeft" class="font-black text-red-300 text-sm">0</div></div>
+        <div><div class="text-[9px] text-slate-400 font-bold uppercase">İyi Hal</div><div id="prGoodBeh" class="font-black text-sky-300 text-sm">0%</div></div>
+        <div><div class="text-[9px] text-slate-400 font-bold uppercase">Borç</div><div id="prDebtEst" class="font-black text-amber-300 text-sm">₺0</div></div>
+        <div><div class="text-[9px] text-slate-400 font-bold uppercase">Yeme-İçme</div><div class="font-black text-emerald-300 text-sm">Tam</div></div>
+      </div>
+
+      <!-- Optional Bail (18+ with bank deposit) -->
+      <button id="prBailBtn" class="hidden task-btn w-full py-2 mb-2 bg-emerald-500/20 border-emerald-400/50 text-emerald-200 text-xs font-extrabold"></button>
+
+      <!-- Optional Prison Mini-Event -->
+      <div id="prEventBox" class="hidden bg-amber-500/10 border border-amber-400/40 rounded-xl p-2.5 mb-2.5 text-[11px]">
+        <div class="font-extrabold text-amber-200">Koğuşta Tartışma Çıktı!</div>
+        <div class="grid grid-cols-2 gap-1.5 mt-2">
+          <button id="prEvCalmBtn" class="task-btn py-1.5 text-[10px] font-bold text-emerald-200">Sakin Kal (+İyi Hal)</button>
+          <button id="prEvFightBtn" class="task-btn py-1.5 text-[10px] font-bold text-rose-200">Karış (+2 Gün Ceza)</button>
+        </div>
+      </div>
+
+      <!-- Activity Mode Selector -->
+      <div class="bg-slate-900/75 border border-slate-700/70 rounded-xl p-2.5 mb-2.5">
+        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Günlerini Nasıl Geçireceksin?</div>
+        <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+          <button data-pmode="work" class="pmode-btn task-btn py-1.5 text-[10px] font-bold text-amber-200 border-amber-400 bg-amber-500/20">Atölyede Çalış</button>
+          <button data-pmode="read" class="pmode-btn task-btn py-1.5 text-[10px] font-bold text-sky-200">Kitap & Spor</button>
+          <button data-pmode="rest" class="pmode-btn task-btn py-1.5 text-[10px] font-bold text-slate-200">Boş Geçir</button>
+        </div>
+        <div id="prModeDesc" class="text-[10px] text-slate-300 mb-2">Her gün çıkış borcundan ₺30 düşer, sektör XP'si ve iyi hal puanı kazandırır.</div>
+        <div class="text-[10px] font-bold text-slate-400 uppercase mb-1.5">İlerleme Seviyesi Seç</div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button data-pstep="1" class="pstep-btn task-btn py-2 text-[11px] font-black text-white">1 Gün</button>
+          <button data-pstep="5" class="pstep-btn task-btn py-2 text-[11px] font-black text-white">5 Gün</button>
+          <button data-pstep="10" class="pstep-btn task-btn py-2 text-[11px] font-black text-white">10 Gün</button>
+          <button data-pstep="all" class="pstep-btn task-btn py-2 text-[11px] font-black bg-red-500 hover:bg-red-400 text-white border-none">Tümü</button>
+        </div>
+      </div>
+
+      <div class="text-[10px] text-slate-400 text-center">Çıkışta gün başına ₺100 borç yazılır (30 gün faizsiz süre). İyi hal indirimi %20'ye kadar erken tahliye sağlar.</div>
+    </div>
+  </div>
+
+  <!-- MODAL: Reset Confirmation -->
+  <div id="resetConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[360px] p-5 text-center border-rose-500/50 shadow-2xl">
+      <div class="inline-block px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider mb-2">
+        Dikkat
+      </div>
+      <h3 class="text-lg font-black text-white">Oyunu Sıfırlamak İstediğine Emin misin?</h3>
+      <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+        Bu işlemi onayladığında <strong>tüm paran, banka birikimin, mülklerin, eşyaların, eğitimlerin ve ilerlemen</strong> kalıcı olarak silinecek ve 10 yaşında, ₺0 ile baştan başlayacaksın.
+      </p>
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button id="cancelResetBtn" type="button" class="task-btn py-2.5 text-xs font-bold text-slate-200">Vazgeç</button>
+        <button id="confirmResetBtn" type="button" class="task-btn py-2.5 bg-rose-500 hover:bg-rose-400 text-white font-black text-xs border-none">Evet, Sıfırla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: Online-Only Connection Gate -->
+  <div id="offlineOverlay" class="hidden fixed inset-0 z-[60] bg-slate-950/96 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[360px] p-6 text-center border-amber-500/45 shadow-2xl">
+      <div class="text-3xl mb-2">📡</div>
+      <h3 class="text-lg font-black text-white">İnternet Bağlantısı Gerekli</h3>
+      <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+        Sokaktan Zirveye çevrimiçi bir oyundur (canlı döviz/kripto kurları ve sıralama için). Çevrimdışı çalıştırılamaz.
+      </p>
+      <button id="retryOnlineBtn" type="button" class="task-btn w-full py-2.5 mt-4 bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs border-none">
+        Tekrar Dene
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Zorunlu Askerlik (Erkek 20+) -->
+  <div id="militaryModal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="panel w-full max-w-[400px] p-5 border-emerald-500/45 shadow-2xl">
+      <div class="text-center">
+        <div class="inline-block px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider mb-2">
+          Askerlik Şubesi
+        </div>
+        <h3 class="text-lg font-black text-white">Zorunlu Askerlik Görevi</h3>
+        <p id="milDesc" class="text-[11px] text-slate-300 mt-1">20 yaşına ulaştın. Vatani görevin için bir seçenek belirle.</p>
+      </div>
+      <div id="milActiveBox" class="hidden mt-3 flex flex-col gap-2">
+        <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-2.5 text-center">
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Kalan Süre</div>
+          <div id="milDaysLeft" class="text-2xl font-black text-emerald-300">180</div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-mstep="10" class="mstep-btn task-btn py-2 text-xs font-bold text-white">+10 Gün</button>
+          <button data-mstep="30" class="mstep-btn task-btn py-2 text-xs font-bold text-white">+30 Gün</button>
+          <button data-mstep="all" class="mstep-btn task-btn py-2 text-xs font-black bg-emerald-400 text-slate-950 border-none">Tamamla</button>
+        </div>
+      </div>
+      <div id="milChoiceBox" class="mt-3 flex flex-col gap-2">
+        <button id="milNormalBtn" class="task-btn w-full py-2.5 text-xs font-black text-emerald-300">Normal Askerlik (180 Gün • Ücretsiz)</button>
+        <button id="milPaidBtn" class="task-btn w-full py-2.5 text-xs font-black text-amber-300">Bedelli Askerlik (30 Gün • ₺150.000)</button>
+        <button id="milDeferBtn" class="hidden task-btn w-full py-2 text-xs font-bold text-sky-300">Üniversite Nedeniyle Tecil Ettir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-slate-900 border border-slate-600 text-xs font-bold text-white shadow-xl whitespace-nowrap"></div>
+
+<script>
+(() => {
+  const SAVE_KEY = 'sokaktan_zirveye_panel_v2';
+
+  const SEASONS = [
+    { id: 'spring', name: 'İlkbahar', icon: '🌸' },
+    { id: 'summer', name: 'Yaz', icon: '☀️' },
+    { id: 'autumn', name: 'Sonbahar', icon: '🍂' },
+    { id: 'winter', name: 'Kış', icon: '❄️' }
+  ];
+
+  const RANKS = [
+    { name: 'Sokakta', min: 0 },
+    { name: 'Geri Dönüşümcü', min: 150 },
+    { name: 'Sokak Müzisyeni', min: 450 },
+    { name: 'Çırak & Kurye', min: 1200 },
+    { name: 'Usta Esnaf', min: 3500 },
+    { name: 'Dükkân & Ev Sahibi', min: 12000 },
+    { name: 'Müteahhit Patron', min: 45000 },
+    { name: 'Şehir Efsanesi', min: 150000 }
+  ];
+
+  const SECTOR_LABELS = {
+    auto: 'Oto Tamir',
+    barber: 'Berber / Kuaför',
+    bakery: 'Fırın / Pastane',
+    tailor: 'Terzi / Konfeksiyon'
+  };
+
+  const WORK_TASKS = [
+    { id: 'beg', name: 'Yardım İste (Dilen)', gainMin: 4, gainMax: 16, energy: 6, hunger: 4, morale: -4, mins: 35 },
+    { id: 'bottles', name: 'Şişe & Karton Topla', gainMin: 12, gainMax: 26, energy: 10, hunger: 5, morale: -2, mins: 45 },
+    { id: 'app_auto', name: 'Oto Tamir Çırağı', gainMin: 18, gainMax: 32, energy: 14, hunger: 6, morale: 1, mins: 90, minAge: 12, sector: 'auto', isApprentice: true },
+    { id: 'app_barber', name: 'Berber / Kuaför Çırağı', gainMin: 16, gainMax: 30, energy: 12, hunger: 5, morale: 3, mins: 90, minAge: 12, sector: 'barber', isApprentice: true },
+    { id: 'app_bakery', name: 'Fırın / Pastane Çırağı', gainMin: 15, gainMax: 28, energy: 13, hunger: -4, morale: 2, mins: 90, minAge: 12, sector: 'bakery', isApprentice: true },
+    { id: 'app_tailor', name: 'Terzi / Konfeksiyon Çırağı', gainMin: 16, gainMax: 29, energy: 12, hunger: 5, morale: 1, mins: 90, minAge: 12, sector: 'tailor', isApprentice: true },
+    { id: 'music', name: 'Meydanda Müzik Çal', gainMin: 20, gainMax: 42, energy: 11, hunger: 4, morale: 6, mins: 60, reqUpg: 'guitar', reqLabel: 'Eski Gitar gerekli (Market)' },
+    { id: 'flyer', name: 'Broşür Dağıt', gainMin: 55, gainMax: 65, energy: 20, hunger: 10, morale: -3, mins: 120, minAge: 16 },
+    { id: 'dish', name: 'Bulaşık Yıka', gainMin: 105, gainMax: 125, energy: 30, hunger: 14, morale: -5, mins: 180, minAge: 16 },
+    { id: 'moto_courier', name: 'Moto Kurye', gainMin: 260, gainMax: 340, energy: 24, hunger: 12, morale: 3, mins: 150, minAge: 17, reqEdu: 'motoLicense', reqUpg: 'moto', reqLabel: '17+ Motor Ehliyeti & Motosiklet' },
+    { id: 'waiter', name: 'Kafe Garsonluğu', gainMin: 175, gainMax: 230, energy: 26, hunger: 12, morale: 2, mins: 180, minAge: 18, insured: true, reqEdu: 'hygiene', reqLabel: 'Sigorta Zorunlu (18+) + Hijyen Belgesi' },
+    { id: 'courier', name: 'Bisikletli Kurye', gainMin: 220, gainMax: 280, energy: 28, hunger: 12, morale: 2, mins: 180, minAge: 18, insured: true, reqUpg: 'bike', reqLabel: 'Sigorta Zorunlu (18+) + Bisiklet' },
+    { id: 'driver', name: 'Kargo Şoförlüğü', gainMin: 340, gainMax: 430, energy: 28, hunger: 14, morale: -2, mins: 180, minAge: 18, insured: true, reqEdu: 'license', reqLabel: 'Sigorta Zorunlu (18+) + Sürücü Ehliyeti' },
+    { id: 'office', name: 'Ofis & Çağrı Merkezi', gainMin: 460, gainMax: 580, energy: 24, hunger: 10, morale: 0, mins: 180, minAge: 18, insured: true, recordSensitive: true, reqEdu: 'computer', reqLabel: 'Sigorta (18+) + Bilgisayar Kursu' },
+    { id: 'renovate', name: 'Tadilat Ustası', gainMin: 760, gainMax: 980, energy: 32, hunger: 16, morale: 4, mins: 240, minAge: 18, insured: true, reqEdu: 'master', reqLabel: 'Sigorta (18+) + Ustalık Belgesi' },
+    // University career jobs
+    { id: 'job_civil', name: 'Şantiye Şefi', gainMin: 1450, gainMax: 2050, energy: 28, hunger: 12, morale: 8, mins: 240, minAge: 18, insured: true, reqUni: 'civil', reqLabel: 'İnşaat Mühendisliği Mezunu' },
+    { id: 'job_arch', name: 'Serbest Mimar', gainMin: 1350, gainMax: 1900, energy: 22, hunger: 10, morale: 10, mins: 240, minAge: 18, insured: true, reqUni: 'arch', reqLabel: 'Mimarlık Mezunu' },
+    { id: 'job_sw', name: 'Yazılım Geliştirici', gainMin: 1550, gainMax: 2200, energy: 18, hunger: 8, morale: 8, mins: 210, minAge: 18, insured: true, reqUni: 'software', reqLabel: 'Yazılım Mühendisliği Mezunu' },
+    { id: 'job_doc', name: 'Doktor (Klinik)', gainMin: 1900, gainMax: 2600, energy: 30, hunger: 12, morale: 12, mins: 240, minAge: 18, insured: true, recordSensitive: true, reqUni: 'med', reqLabel: 'Tıp Fakültesi Mezunu' },
+    { id: 'job_law', name: 'Avukat (Hukuk Bürosu)', gainMin: 1600, gainMax: 2300, energy: 22, hunger: 10, morale: 10, mins: 210, minAge: 18, insured: true, recordSensitive: true, reqUni: 'law', reqLabel: 'Hukuk Fakültesi Mezunu' },
+    { id: 'job_fin', name: 'Finans Uzmanı', gainMin: 1300, gainMax: 1850, energy: 22, hunger: 10, morale: 6, mins: 210, minAge: 18, insured: true, reqUni: 'biz', reqLabel: 'İşletme / Ekonomi Mezunu' },
+    { id: 'job_pharm', name: 'Eczacı', gainMin: 1250, gainMax: 1750, energy: 20, hunger: 8, morale: 8, mins: 210, minAge: 18, insured: true, reqUni: 'pharm', reqLabel: 'Eczacılık Mezunu' },
+    { id: 'job_dent', name: 'Diş Hekimi', gainMin: 1650, gainMax: 2350, energy: 24, hunger: 10, morale: 10, mins: 220, minAge: 18, insured: true, recordSensitive: true, reqUni: 'dent', reqLabel: 'Diş Hekimliği Mezunu' },
+    { id: 'job_elec', name: 'Enerji Mühendisi', gainMin: 1400, gainMax: 1950, energy: 24, hunger: 10, morale: 8, mins: 220, minAge: 18, insured: true, reqUni: 'elec', reqLabel: 'Elektrik-Elektronik Müh.' },
+    { id: 'job_chef', name: 'Baş Şef', gainMin: 1200, gainMax: 1750, energy: 26, hunger: -10, morale: 12, mins: 220, minAge: 18, insured: true, reqUni: 'gastro', reqLabel: 'Gastronomi Mezunu' },
+    // Konservatuar: Oyunculuk & Reklam
+    { id: 'job_actor', name: 'Dizi / Film Oyuncusu', gainMin: 1700, gainMax: 2900, energy: 26, hunger: 10, morale: 14, mins: 240, minAge: 18, insured: true, reqUni: 'cons', reqLabel: 'Konservatuar Mezunu' },
+    { id: 'job_ad_actor', name: 'Reklam Oyunculuğu', gainMin: 1200, gainMax: 2100, energy: 18, hunger: 8, morale: 10, mins: 150, minAge: 18, insured: true, reqUni: 'cons', reqLabel: 'Konservatuar Mezunu' },
+    // Sosyal Medya Fenomenlik
+    { id: 'job_influencer', name: 'Profesyonel Fenomenlik', gainMin: 950, gainMax: 1950, energy: 16, hunger: 6, morale: 12, mins: 150, minAge: 14, reqFollowers: 10000, reqLabel: '10.000+ Sosyal Medya Takipçisi' },
+    // Ticari Taksi & C/D/E Lojistik
+    { id: 'job_taxi', name: 'Taksicilik Yap (Yasal)', gainMin: 560, gainMax: 840, energy: 24, hunger: 10, morale: 4, mins: 180, minAge: 18, insured: true, reqEdu: 'license', reqUpg: 'taxi', reqLabel: 'B Sınıfı Ehliyet & Ticari Taksi' },
+    { id: 'job_truck_dom', name: 'Yurtiçi Nakliye (C Sınıfı)', gainMin: 680, gainMax: 980, energy: 28, hunger: 14, morale: 2, mins: 240, minAge: 18, insured: true, reqEdu: 'licenseC', reqLabel: 'C Sınıfı Ehliyet' },
+    { id: 'job_bus', name: 'Şehirlerarası Otobüs (D)', gainMin: 780, gainMax: 1120, energy: 28, hunger: 14, morale: 4, mins: 240, minAge: 18, insured: true, reqEdu: 'licenseD', reqLabel: 'D Sınıfı Ehliyet' },
+    { id: 'job_tir_dom', name: 'Yurtiçi Tır Şoförü (E)', gainMin: 980, gainMax: 1450, energy: 30, hunger: 16, morale: 4, mins: 270, minAge: 18, insured: true, reqEdu: 'licenseE', reqLabel: 'E Sınıfı Ehliyet' },
+    { id: 'job_tir_intl_co', name: 'Uluslararası Tır (Firma Tırı)', gainMin: 1850, gainMax: 2750, energy: 34, hunger: 18, morale: 6, mins: 360, minAge: 18, insured: true, reqEdu: 'licenseE', reqEdu2: 'passport', reqLabel: 'E Sınıfı Ehliyet & Pasaport' },
+    { id: 'job_tir_intl_own', name: 'Uluslararası Tır (Kendi Tırın)', gainMin: 3200, gainMax: 4800, energy: 34, hunger: 18, morale: 10, mins: 360, minAge: 18, insured: true, reqEdu: 'licenseE', reqEdu2: 'passport', reqUpg: 'truck', reqLabel: 'E Sınıfı + Pasaport + Çekici/Tır' }
+  ];
+
+  const CRIME_TASKS = [
+    { id: 'pickpocket', name: 'Yankesicilik', gainMin: 60, gainMax: 140, energy: 10, mins: 45, catchChance: 45, baseDays: 5, minAge: 10 },
+    { id: 'snatch', name: 'Kapkaç', gainMin: 150, gainMax: 320, energy: 15, mins: 60, catchChance: 60, baseDays: 10, minAge: 10 },
+    { id: 'burglary', name: 'Hırsızlık', gainMin: 380, gainMax: 750, energy: 22, mins: 120, catchChance: 75, baseDays: 20, minAge: 10 },
+    { id: 'illegal_trade', name: 'Kayıt Dışı / Kaçak Ticaret', gainMin: 650, gainMax: 1250, energy: 18, mins: 90, catchChance: 55, baseDays: 15, minAge: 18, seizeStock: true },
+    { id: 'forgery', name: 'Sahte Evrak / Bilet İşi', gainMin: 900, gainMax: 1800, energy: 20, mins: 120, catchChance: 65, baseDays: 25, minAge: 18 },
+    { id: 'auto_theft', name: 'Araç Hırsızlığı', gainMin: 1500, gainMax: 2900, energy: 26, mins: 150, catchChance: 72, baseDays: 30, minAge: 18 },
+    { id: 'cyber', name: 'Dijital Dolandırıcılık', gainMin: 2200, gainMax: 4200, energy: 20, mins: 150, catchChance: 68, baseDays: 35, minAge: 18, reqEdu: 'computer' },
+    { id: 'heist', name: 'Büyük Vurgun', gainMin: 4500, gainMax: 8500, energy: 35, mins: 240, catchChance: 82, baseDays: 45, minAge: 18 },
+    { id: 'pirate_taxi', name: 'Korsan Taşımacılık', gainMin: 320, gainMax: 620, energy: 18, mins: 120, catchChance: 38, baseDays: 0, minAge: 18, isPirate: true }
+  ];
+
+  // Günlük al-sat sokak ürünleri (mevsimsel talep + Esnaf Güveni indirimi)
+  const TRADE_GOODS = [
+    { id: 'water', name: 'Su (0.5L)', buy: 4, sellMin: 10, sellMax: 14, energy: 3, mins: 12, peakSeason: 'summer' },
+    { id: 'tissue', name: 'Islak Mendil', buy: 6, sellMin: 14, sellMax: 19, energy: 3, mins: 14, peakSeason: 'winter' },
+    { id: 'wafer', name: 'Gofret', buy: 8, sellMin: 18, sellMax: 24, energy: 4, mins: 16 },
+    { id: 'simit_g', name: 'Simit (Toptan)', buy: 10, sellMin: 22, sellMax: 28, energy: 4, mins: 18 },
+    { id: 'umbrella', name: 'Şemsiye', buy: 35, sellMin: 68, sellMax: 90, energy: 5, mins: 22, peakSeason: 'winter' },
+    { id: 'beanie', name: 'Bere & Eldiven', buy: 28, sellMin: 56, sellMax: 78, energy: 5, mins: 20, peakSeason: 'winter' }
+  ];
+
+  const NEEDS = [
+    { id: 'simit', name: 'Sıcak Simit', desc: '+28 Açlık · +4 Moral', cost: 15, hg: 28, hp: 2, en: 0, mr: 4, mins: 15, tag: 'Yemek' },
+    { id: 'tea', name: 'İnce Belli Çay', desc: '+18 Enerji · +20 Moral', cost: 10, hg: 0, hp: 0, en: 18, mr: 20, mins: 20, tag: 'İçecek' },
+    { id: 'soup', name: 'Mercimek Çorbası', desc: '+50 Açlık · +14 Sağlık · +10 Moral', cost: 35, hg: 50, hp: 14, en: 5, mr: 10, mins: 25, tag: 'Yemek' },
+    { id: 'menu', name: 'Esnaf Menüsü', desc: '+85 Açlık · +25 Sağlık · +20 Moral', cost: 65, hg: 85, hp: 25, en: 12, mr: 20, mins: 35, tag: 'Yemek' },
+    { id: 'nap', name: 'Kısa Şekerleme', desc: '+30 Enerji · +8 Sağlık (Ücretsiz)', cost: 0, hg: -4, hp: 8, en: 30, mr: 2, mins: 90, tag: 'Dinlen' },
+    { id: 'sleep', name: 'Gece Uykusu (Ertesi Gün)', desc: 'Ev/Barınağa göre toparlanma', cost: 0, hg: -10, hp: 20, en: 68, mr: 10, mins: 420, tag: 'Uyku' },
+    { id: 'med', name: 'Eczane & Vitamin', desc: '+45 Sağlık · +10 Moral', cost: 80, hg: 0, hp: 45, en: 5, mr: 10, mins: 20, tag: 'Sağlık' },
+    // Hobbies & Social
+    { id: 'library', name: 'Kütüphanede Ders Çalış', desc: '+8 Not Ort. · +6 ★ · +8 Moral (Ücretsiz)', cost: 0, hg: -5, hp: 0, en: -12, mr: 8, mins: 90, tag: 'Hobi', hobby: 'library' },
+    { id: 'football', name: 'Mahalle Futbol Turnuvası', desc: '+10 Sağlık · +20 Moral · Ödül şansı', cost: 0, hg: -8, hp: 10, en: -18, mr: 20, mins: 90, tag: 'Hobi', hobby: 'football' },
+    { id: 'chat', name: 'Esnafla Sohbet & Yürüyüş', desc: '+5 Esnaf Güveni · +14 Moral (Ücretsiz)', cost: 0, hg: -3, hp: 2, en: -6, mr: 14, mins: 45, tag: 'Hobi', hobby: 'chat' }
+  ];
+
+  // Market & Lüks
+  const MARKET_ITEMS = [
+    { id: 'bag', cat: 'Hayatta Kalma', name: 'Uyku Tulumu', desc: 'Kış koruması + uykuda +25 Enerji, +10 Sağlık', cost: 120, rep: 5 },
+    { id: 'coat', cat: 'Hayatta Kalma', name: 'Kışlık Mont & Şemsiye', desc: 'Yağmur/kış sağlık kaybını önler', cost: 240, rep: 10 },
+    { id: 'thermos', cat: 'Hayatta Kalma', name: 'Termos / Soğutucu Çanta', desc: 'Yazın su satışında +%25 ekstra kâr', cost: 180, rep: 8 },
+    { id: 'backpack', cat: 'Hayatta Kalma', name: 'Sırt Çantası / El Arabası', desc: 'Şişe/karton toplamada +₺12 bonus', cost: 200, rep: 8 },
+    { id: 'tools', cat: 'Hayatta Kalma', name: 'El Aletleri Seti', desc: 'Oto tamir/tadilat işlerinde +%15 kazanç', cost: 420, rep: 15 },
+    { id: 'helmet', cat: 'Hayatta Kalma', name: 'Kask & Koruyucu Ekipman', desc: 'Moto kurye yorgunluk ve kaza riskini azaltır', cost: 480, rep: 15 },
+    { id: 'shoes', cat: 'Giyim & Ayakkabı', name: 'Sağlam Bot', desc: 'Şişe/karton toplamada +₺15 bonus', cost: 220, rep: 8 },
+    { id: 'sneakers', cat: 'Giyim & Ayakkabı', name: 'Spor Ayakkabı', desc: 'Yürüyüş/kurye enerjisinde -2 tasarruf', cost: 650, rep: 18 },
+    { id: 'clothes', cat: 'Giyim & Ayakkabı', name: 'Günlük Şık Kıyafet', desc: '+25 ★, işlerde +%5 bahşiş şansı', cost: 450, rep: 25 },
+    { id: 'suit', cat: 'Giyim & Ayakkabı', name: 'Takım Elbise', desc: '+75 ★, ofis/kariyer işlerinde prestij', cost: 1950, rep: 75 },
+    { id: 'guitar', cat: 'Müzik & Keyif', name: 'Eski Gitar', desc: 'Meydanda Müzik Çal işini açar', cost: 300, rep: 15 },
+    { id: 'console', cat: 'Müzik & Keyif', name: 'Oyun Konsolu / Ev Sineması', desc: 'Gece uykusunda +25 ekstra Moral', cost: 4200, rep: 60 },
+    { id: 'home_app', cat: 'Müzik & Keyif', name: 'Kahve Makinesi & Mini Mutfak', desc: 'Yemek maliyetlerinde %20 indirim', cost: 2600, rep: 35 },
+    { id: 'pet', cat: 'Müzik & Keyif', name: 'Evcil Dost (Kedi / Köpek)', desc: 'Günlük +10 Moral (-₺12 mama)', cost: 500, rep: 30 },
+    { id: 'phone1', cat: 'Teknoloji & Lüks', name: 'Akıllı Telefon', desc: '+30 ★, işlerde +%5 hız/bonus', cost: 1800, rep: 30 },
+    { id: 'phone2', cat: 'Teknoloji & Lüks', name: 'Amiral Gemisi Telefon', desc: '+95 ★, işlerde +%10 verim', cost: 12500, rep: 95 },
+    { id: 'perfume1', cat: 'Teknoloji & Lüks', name: 'Günlük Parfüm', desc: '+18 ★, bahşiş ve sosyal avantaj', cost: 320, rep: 18 },
+    { id: 'perfume2', cat: 'Teknoloji & Lüks', name: 'Niş / Marka Parfüm', desc: '+65 ★, yüksek prestij', cost: 2800, rep: 65 },
+    { id: 'watch1', cat: 'Teknoloji & Lüks', name: 'Dijital / Klasik Saat', desc: '+35 ★, kredi limitine katkı', cost: 950, rep: 35 },
+    { id: 'watch2', cat: 'Teknoloji & Lüks', name: 'Lüks Mekanik Saat', desc: '+220 ★, elit prestij', cost: 28000, rep: 220 },
+    { id: 'laptop', cat: 'Teknoloji & Lüks', name: 'Laptop / Tablet', desc: 'Yazılım/ofis/üniversite işlerinde +%12', cost: 8500, rep: 55 },
+    { id: 'health_ins', cat: 'Sağlık', name: 'Özel Sağlık Sigortası (18+)', desc: 'Sağlık/eczane masrafında %60 indirim', cost: 3200, rep: 40, minAge: 18 },
+    { id: 'bike', cat: 'Ulaşım & Zirve', name: 'İkinci El Bisiklet', desc: 'Bisikletli Kurye işini açar', cost: 650, rep: 20 },
+    { id: 'moto', cat: 'Ulaşım & Zirve', name: 'Motosiklet', desc: '17+ Motor Ehliyetiyle Moto Kurye açılır', cost: 14500, rep: 90 },
+    { id: 'car1', cat: 'Ulaşım & Zirve', name: 'Ekonomik Araba (18+)', desc: '+180 ★, ulaşım prestiji', cost: 48000, rep: 180, minAge: 18 },
+    { id: 'car2', cat: 'Ulaşım & Zirve', name: 'Aile SUV (18+)', desc: '+380 ★, yüksek statü', cost: 115000, rep: 380, minAge: 18 },
+    { id: 'car3', cat: 'Ulaşım & Zirve', name: 'Lüks Spor Araba (18+)', desc: '+850 ★, zirve statü', cost: 290000, rep: 850, minAge: 18 },
+    { id: 'taxi', cat: 'Ulaşım & Zirve', name: 'Ticari Taksi & Plaka (18+)', desc: 'Yasal Taksicilik işini açar (+120 ★)', cost: 65000, rep: 120, minAge: 18 },
+    { id: 'truck', cat: 'Ulaşım & Zirve', name: 'Çekici / Tır (18+)', desc: 'Kendi tırınla uluslararası taşımacılık', cost: 185000, rep: 220, minAge: 18 },
+    { id: 'yacht', cat: 'Ulaşım & Zirve', name: 'Özel Yat / Tekne (18+)', desc: '+1800 ★, şehir efsanesi prestiji', cost: 650000, rep: 1800, minAge: 18 }
+  ];
+
+  // Housing options (Shelter + Rent + Buy)
+  const HOUSING_RENT = [
+    { id: 'bench', name: 'Park Bankı', rent: 0, bills: 0, sleepEn: 55, sleepHp: 12, sleepMr: 4, coldSafe: false, minAge: 10 },
+    { id: 'shelter', name: 'Belediye Misafirhanesi', rent: 0, bills: 0, sleepEn: 68, sleepHp: 18, sleepMr: 8, coldSafe: true, minAge: 10 },
+    { id: 'shared', name: 'Paylaşımlı Oda / Pansiyon', rent: 300, bills: 80, sleepEn: 82, sleepHp: 26, sleepMr: 14, coldSafe: true, minAge: 15 },
+    { id: 'r1', name: 'Kiralık 1+1 Daire', rent: 950, bills: 220, sleepEn: 92, sleepHp: 30, sleepMr: 20, coldSafe: true, minAge: 18 },
+    { id: 'r2', name: 'Kiralık 2+1 Daire', rent: 1550, bills: 340, sleepEn: 96, sleepHp: 35, sleepMr: 26, coldSafe: true, minAge: 18 },
+    { id: 'r3', name: 'Kiralık 3+1 Daire', rent: 2400, bills: 480, sleepEn: 100, sleepHp: 40, sleepMr: 32, coldSafe: true, minAge: 18 },
+    { id: 'r4', name: 'Kiralık 4+1 Daire', rent: 3600, bills: 680, sleepEn: 100, sleepHp: 45, sleepMr: 40, coldSafe: true, minAge: 18 }
+  ];
+
+  const HOUSING_BUY = [
+    { id: 'b1', name: 'Satılık 1+1 Daire', price: 28000, bills: 160, sleepEn: 94, sleepHp: 32, sleepMr: 22, rep: 120 },
+    { id: 'b2', name: 'Satılık 2+1 Daire', price: 48000, bills: 240, sleepEn: 97, sleepHp: 36, sleepMr: 28, rep: 210 },
+    { id: 'b3', name: 'Satılık 3+1 Daire', price: 78000, bills: 340, sleepEn: 100, sleepHp: 42, sleepMr: 35, rep: 340 },
+    { id: 'b4', name: 'Satılık 4+1 Daire', price: 120000, bills: 480, sleepEn: 100, sleepHp: 48, sleepMr: 44, rep: 500 },
+    { id: 'villa', name: 'Lüks Villa', price: 260000, bills: 850, sleepEn: 100, sleepHp: 55, sleepMr: 60, rep: 1000 },
+    { id: 'summerhouse', name: 'Yazlık Ev', price: 175000, bills: 420, sleepEn: 100, sleepHp: 50, sleepMr: 55, rep: 680, summerBonus: true }
+  ];
+
+  const LAND_PRICE = 35000;
+  const APT_UNIT_RENT_DAILY = 95;
+  const APT_UNIT_SELL_PRICE = 24000;
+
+  // Small businesses (rent or buy + hire employees)
+  const BUSINESSES = [
+    { id: 'kiosk', name: 'Küçük Büfe / Tekel', rentMonthly: 600, buyPrice: 9500, baseDaily: 120, empRole: 'Tezgahtar', empCost: 110, empGain: 190, maxEmp: 3 },
+    { id: 'cafe', name: 'Çay Ocağı / Kafe', rentMonthly: 950, buyPrice: 18000, baseDaily: 210, empRole: 'Barista / Garson', empCost: 145, empGain: 265, maxEmp: 4 },
+    { id: 'barber_biz', name: 'Berber / Kuaför', rentMonthly: 850, buyPrice: 15000, baseDaily: 195, empRole: 'Kalfa', empCost: 140, empGain: 255, maxEmp: 3 },
+    { id: 'auto_biz', name: 'Oto Tamir Dükkânı', rentMonthly: 1250, buyPrice: 26000, baseDaily: 310, empRole: 'Tamirci Kalfa', empCost: 175, empGain: 335, maxEmp: 4 },
+    { id: 'bakery_biz', name: 'Fırın / Pastane', rentMonthly: 1400, buyPrice: 32000, baseDaily: 370, empRole: 'Fırıncı', empCost: 185, empGain: 360, maxEmp: 4 },
+    { id: 'rest_biz', name: 'Restoran / Lokanta', rentMonthly: 2400, buyPrice: 68000, baseDaily: 680, empRole: 'Aşçı & Garson', empCost: 260, empGain: 520, maxEmp: 5 },
+    { id: 'pharm_biz', name: 'Eczane', rentMonthly: 1900, buyPrice: 54000, baseDaily: 620, empRole: 'Eczane Teknisyeni', empCost: 240, empGain: 480, maxEmp: 3, reqUni: 'pharm' }
+  ];
+
+  // Certificates & 17+ moto license
+  const EDUCATIONS = [
+    { id: 'hygiene', name: 'Hijyen Belgesi', desc: 'Kafe Garsonluğu işini açar (+20 ★)', cost: 280, minAge: 10 },
+    { id: 'motoLicense', name: 'A Sınıfı — Motor Ehliyeti (17+)', desc: 'Moto Kurye işini açar (+30 ★)', cost: 1100, minAge: 17 },
+    { id: 'license', name: 'B Sınıfı — Otomobil Ehliyeti (18+)', desc: 'Kargo, Taksi ve Araba sürme (+35 ★)', cost: 1600, minAge: 18 },
+    { id: 'licenseC', name: 'C Sınıfı — Kamyon Ehliyeti (18+)', desc: 'B gerekir • Yurtiçi Nakliye (+45 ★)', cost: 2400, minAge: 18, reqEdu: 'license' },
+    { id: 'licenseD', name: 'D Sınıfı — Otobüs Ehliyeti (18+)', desc: 'B gerekir • Şehirlerarası Otobüs (+50 ★)', cost: 2600, minAge: 18, reqEdu: 'license' },
+    { id: 'licenseE', name: 'E Sınıfı — Tır Ehliyeti (18+)', desc: 'C gerekir • Ağır Vasıta / Tır (+65 ★)', cost: 3400, minAge: 18, reqEdu: 'licenseC' },
+    { id: 'passport', name: 'Pasaport (18+)', desc: 'E sınıfı ile uluslararası taşımacılık (+30 ★)', cost: 1400, minAge: 18 },
+    { id: 'computer', name: 'Bilgisayar & Ofis Kursu', desc: 'Ofis & Dijital işleri açar (+40 ★)', cost: 1500, minAge: 14 },
+    { id: 'master', name: 'Ustalık Belgesi (18+)', desc: 'Tadilat Ustası işini açar (+60 ★)', cost: 2800, minAge: 18 }
+  ];
+
+  // 10 University Majors (requires Lise Diploması + 18+)
+  const UNI_MAJORS = [
+    { id: 'civil', name: 'İnşaat Mühendisliği', perk: 'Şantiye Şefi + İnşaatta %15 indirim', cost: 4500, rep: 180 },
+    { id: 'arch', name: 'Mimarlık', perk: 'Serbest Mimar + Daire satışında +%15 değer', cost: 4400, rep: 175 },
+    { id: 'software', name: 'Yazılım Mühendisliği', perk: 'Yazılım Geliştirici (yüksek maaş, az yorgunluk)', cost: 4800, rep: 190 },
+    { id: 'med', name: 'Tıp Fakültesi', perk: 'Doktor (en yüksek düzenli maaş)', cost: 7500, rep: 320 },
+    { id: 'law', name: 'Hukuk Fakültesi', perk: 'Avukat + Kefalette %40 indirim', cost: 5200, rep: 220 },
+    { id: 'biz', name: 'İşletme / Ekonomi', perk: 'Finans Uzmanı + +%15 kredi limiti & kâr', cost: 4200, rep: 165 },
+    { id: 'pharm', name: 'Eczacılık', perk: 'Eczacı + Eczane açma & ilaçta %50 indirim', cost: 5600, rep: 230 },
+    { id: 'dent', name: 'Diş Hekimliği', perk: 'Diş Hekimi (yüksek kazanç & prestij)', cost: 6400, rep: 260 },
+    { id: 'elec', name: 'Elektrik-Elektronik Müh.', perk: 'Enerji Mühendisi + Faturada %25 indirim', cost: 4800, rep: 190 },
+    { id: 'gastro', name: 'Gastronomi & Mutfak', perk: 'Baş Şef + Yemeklerde %25 indirim', cost: 4000, rep: 160 },
+    { id: 'cons', name: 'Konservatuar', perk: 'Dizi/Film & Reklam Oyuncusu + Sosyal Medya bonusu', cost: 4200, rep: 185 }
+  ];
+
+  const POLITICS_LADDER = [
+    { level: 1, title: 'Muhtar', minAge: 18, minRep: 100, minTrust: 20, cleanReq: true, salaryDaily: 180 },
+    { level: 2, title: 'Belediye Meclis Üyesi', minAge: 21, minRep: 350, minTrust: 0, cleanReq: false, salaryDaily: 380 },
+    { level: 3, title: 'Belediye Başkanı', minAge: 25, minRep: 900, minTrust: 0, cleanReq: false, reqHighSchool: true, salaryDaily: 850 },
+    { level: 4, title: 'Milletvekili', minAge: 25, minRep: 1800, minTrust: 0, cleanReq: true, salaryDaily: 1600 },
+    { level: 5, title: 'Bakan', minAge: 30, minRep: 3200, minTrust: 0, cleanReq: false, reqUniAny: true, salaryDaily: 2900 },
+    { level: 6, title: 'Cumhurbaşkanı', minAge: 40, minRep: 6000, minTrust: 0, cleanReq: true, reqUniAny: true, salaryDaily: 5200 }
+  ];
+
+  const RANDOM_EVENTS = [
+    {
+      title: 'Kayıp Cüzdan Buldun',
+      desc: 'Bankın yanında içi kimlik ve para dolu bir cüzdan var.',
+      choices: [
+        { label: 'Sahibine ulaştır (+₺80 bahşiş, +15 ★, +8 Esnaf Güv.)', fn: () => { addCash(80); S.rep += 15; S.morale += 12; S.merchantTrust = Math.min(100, S.merchantTrust + 8); addLog('Cüzdanı teslim ettin, sahibi ₺80 bahşiş verdi.'); } },
+        { label: 'Karakola bırak (+25 ★, +10 Moral)', fn: () => { S.rep += 25; S.morale += 10; S.merchantTrust = Math.min(100, S.merchantTrust + 5); addLog('Cüzdanı karakola teslim ettin.'); } }
+      ]
+    },
+    {
+      title: 'Yağmur Başladı',
+      desc: 'Hava aniden soğudu ve sağanak bastırdı.',
+      choices: [
+        { label: 'Çay ocağına sığın (-₺10, +15 Moral)', fn: () => { if (S.cash >= 10) { S.cash -= 10; S.morale += 15; addLog('Çay ocağında yağmurun dinmesini bekledin.'); } else { if (!S.upgrades.coat) S.hp -= 10; addLog(S.upgrades.coat ? 'Montun sayesinde ıslanmadın!' : 'Islandın (-10 Sağlık).'); } } },
+        { label: 'Çalışmaya devam et (+₺45)', fn: () => { addCash(45); if (!S.upgrades.coat) S.hp -= 12; addLog(S.upgrades.coat ? 'Şemsiyenle çalışıp ₺45 kazandın.' : 'Yağmurda çalıştın (+₺45, -12 Sağlık).'); } }
+      ]
+    },
+    {
+      title: 'Cömert Bir Esnaf',
+      desc: 'Mahalledeki fırıncı gün sonunda sıcak pideleri dağıtıyor.',
+      choices: [
+        { label: 'Teşekkür edip al (+40 Açlık, +12 Moral)', fn: () => { S.hunger += 40; S.morale += 12; addLog('Fırıncının ikramıyla karnın doydu!'); } },
+        { label: 'Dükkânı süpürmeye yardım et (+₺35, +10 ★, +6 Esnaf Güv.)', fn: () => { addCash(35); S.rep += 10; S.energy -= 8; S.merchantTrust = Math.min(100, S.merchantTrust + 6); addLog('Fırıncıya yardım ettin: +₺35.'); } }
+      ]
+    },
+    {
+      title: 'Belediye Sağlık Taraması',
+      desc: 'Meydanda ücretsiz mobil sağlık aracı kurulmuş.',
+      choices: [
+        { label: 'Kontrolden geç (+25 Sağlık, +8 Moral)', fn: () => { S.hp += 25; S.morale += 8; addLog('Ücretsiz sağlık kontrolü yaptırdın.'); } },
+        { label: 'İşine devam et (+₺30)', fn: () => { addCash(30); addLog('Zaman kaybetmeyip ₺30 kazandın.'); } }
+      ]
+    },
+    {
+      title: 'Kısa Film Ekibi',
+      desc: 'Üniversite öğrencileri sokakta figüran arıyor.',
+      choices: [
+        { label: 'Figüran ol (+₺140, -15 Enerji, +15 Moral)', fn: () => { addCash(140); S.energy -= 15; S.morale += 15; addLog('Kısa filmde rol aldın: +₺140!'); } },
+        { label: 'Sette yardım et (+₺95, +8 ★)', fn: () => { addCash(95); S.rep += 8; S.energy -= 10; addLog('Set ekibine yardım edip ₺95 aldın.'); } }
+      ]
+    },
+    {
+      title: 'Ücretsiz Seminer',
+      desc: 'Belediye gençlik merkezinde girişimcilik semineri var.',
+      choices: [
+        { label: 'Katıl (+18 ★, +10 Moral, +₺40 fiş)', fn: () => { S.rep += 18; S.morale += 10; addCash(40); addLog('Seminerden +₺40 fiş ve fikirlerle döndün.'); } },
+        { label: 'Pas geç', fn: () => { addLog('Seminere katılmadın.'); } }
+      ]
+    }
+  ];
+
+  const MOCK_LB = [
+    { name: 'Kaan_IST', netWorth: 184000, rep: 1850, day: 42, clean: true },
+    { name: 'Mertcan34', netWorth: 124500, rep: 1320, day: 35, clean: false },
+    { name: 'ZeynepPro', netWorth: 83200, rep: 1620, day: 29, clean: true },
+    { name: 'Emre_06', netWorth: 49000, rep: 940, day: 22, clean: true },
+    { name: 'Selin_T', netWorth: 26800, rep: 720, day: 18, clean: false },
+    { name: 'Arda_35', netWorth: 11200, rep: 410, day: 12, clean: true }
+  ];
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function makeQuests() {
+    return [
+      { id: 'work', title: '5 kez çalışma/satış görevi yap', progress: 0, target: 5, reward: 80, claimed: false },
+      { id: 'eat', title: '2 kez yemek veya çay al', progress: 0, target: 2, reward: 55, claimed: false },
+      { id: 'earn', title: 'Toplam ₺300 kazan', progress: 0, target: 300, reward: 140, claimed: false }
+    ];
+  }
+
+  function defaultState() {
+    return {
+      profileCreated: false,
+      playerName: 'Oyuncu',
+      gender: 'Erkek',
+      age: 10,
+      worldTimeMs: Date.UTC(2000, 0, 1, 12, 0, 0),
+      birthYear: 1990,
+      birthMonth: 1,
+      birthDay: 1,
+      lastBirthdayYear: 2000,
+      unlock18Shown: false,
+      cash: 0,
+      totalEarned: 0,
+      bestCash: 0,
+      rep: 0,
+      merchantTrust: 0,
+      day: 1,
+      minutes: 9 * 60,
+      hp: 100,
+      hunger: 85,
+      energy: 90,
+      morale: 75,
+      schoolDays: 0,
+      schoolToday: false,
+      gpa: 60,
+      uni: {},
+      edu: {},
+      sectorXp: { auto: 0, barber: 0, bakery: 0, tailor: 0 },
+      housing: {
+        activeId: 'bench',
+        owned: {},
+        rentGrace: 0,
+        nextBillDays: 30,
+        landCount: 0,
+        aptsIdle: 0,
+        aptsRented: 0
+      },
+      businesses: {}, // id -> { mode: 'rent'|'buy', employees: 0 }
+      social: { followers: 0, posts: 0, videos: 0 },
+      military: { status: 'none', daysLeft: 0, deferredUntilAge: 0 },
+      carImpoundDays: 0,
+      politicsLevel: 0,
+      wanted: 0,
+      daysSinceCrime: 0,
+      crimeCount: 0,
+      totalArrests: 0,
+      recordDays: 0,
+      prison: { daysLeft: 0, servedDays: 0, workshopCredit: 0, goodBehavior: 0, reason: '', eventPending: false },
+      justiceDebt: {
+        remaining: 0,
+        graceDays: 0,
+        installmentMonths: 0,
+        installmentAmount: 0,
+        installmentLeft: 0,
+        nextDueDays: 0
+      },
+      upgrades: {},
+      stock: { water: 0, tissue: 0, wafer: 0, simit_g: 0, umbrella: 0, beanie: 0 },
+      bank: {
+        deposit: 0,
+        debt: 0,
+        goldQty: 0,
+        usdQty: 0,
+        eurQty: 0,
+        btcQty: 0,
+        ethQty: 0,
+        goldPrice: 3150,
+        usdPrice: 36.2,
+        eurPrice: 39.1,
+        btcPrice: 3250000,
+        ethPrice: 122000,
+        goldPrev: 3150,
+        usdPrev: 36.2,
+        eurPrev: 39.1,
+        btcPrev: 3250000,
+        ethPrev: 122000,
+        liveSynced: false
+      },
+      noAds: false,
+      muted: false,
+      questDate: todayStr(),
+      quests: makeQuests(),
+      logs: ['10 yaşında, cebinde ₺0 ile sokakta yeni hayatın başladı.']
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        const def = defaultState();
+        if (s.questDate !== todayStr()) {
+          s.questDate = todayStr();
+          s.quests = makeQuests();
+        }
+        return {
+          ...def,
+          ...s,
+          uni: { ...def.uni, ...(s.uni || {}) },
+          edu: { ...def.edu, ...(s.edu || {}) },
+          upgrades: { ...def.upgrades, ...(s.upgrades || {}) },
+          stock: { ...def.stock, ...(s.stock || {}) },
+          sectorXp: { ...def.sectorXp, ...(s.sectorXp || {}) },
+          housing: { ...def.housing, ...(s.housing || {}), owned: { ...(s.housing?.owned || {}) } },
+          businesses: { ...(s.businesses || {}) },
+          social: { ...def.social, ...(s.social || {}) },
+          military: { ...def.military, ...(s.military || {}) },
+          prison: { ...def.prison, ...(s.prison || {}) },
+          justiceDebt: { ...def.justiceDebt, ...(s.justiceDebt || {}) },
+          bank: { ...def.bank, ...(s.bank || {}) }
+        };
+      }
+    } catch (_) {}
+    return defaultState();
+  }
+
+  function saveState() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (_) {}
+  }
+
+  let S = loadState();
+  let activeEvent = null;
+  let gameOver = false;
+  let prisonMode = 'work';
+  let lbTab = 'netWorth';
+
+  // Online-only connection gate
+  function checkOnline() {
+    const ov = document.getElementById('offlineOverlay');
+    const online = navigator.onLine !== false;
+    ov.classList.toggle('hidden', online);
+    document.getElementById('liveRateBadge').textContent = online ? '● Çevrimiçi' : '● Çevrimdışı';
+    document.getElementById('liveRateBadge').className = online ? 'text-[9px] font-bold text-emerald-400' : 'text-[9px] font-bold text-rose-400';
+    return online;
+  }
+  window.addEventListener('online', () => { checkOnline(); fetchLiveRates(); });
+  window.addEventListener('offline', checkOnline);
+  document.getElementById('retryOnlineBtn').addEventListener('click', () => {
+    if (checkOnline()) {
+      fetchLiveRates();
+      showToast('Bağlantı sağlandı!');
+    } else {
+      showToast('Hâlâ internet bağlantısı yok.');
+    }
+  });
+
+  // Live rates (FX + Crypto) via CORS-enabled keyless APIs
+  async function fetchLiveRates() {
+    if (navigator.onLine === false) return;
+    try {
+      const fxRes = await fetch('https://open.er-api.com/v6/latest/USD');
+      if (fxRes.ok) {
+        const fx = await fxRes.json();
+        if (fx && fx.rates && fx.rates.TRY && fx.rates.EUR) {
+          S.bank.usdPrev = S.bank.usdPrice;
+          S.bank.eurPrev = S.bank.eurPrice;
+          S.bank.usdPrice = Math.round(fx.rates.TRY * 100) / 100;
+          S.bank.eurPrice = Math.round((fx.rates.TRY / fx.rates.EUR) * 100) / 100;
+          // Approximate gram gold (TRY) reference tied to live USD
+          S.bank.goldPrice = Math.round(S.bank.usdPrice * 87);
+          S.bank.liveSynced = true;
+        }
+      }
+    } catch (_) {}
+    try {
+      const crRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=try');
+      if (crRes.ok) {
+        const cr = await crRes.json();
+        if (cr?.bitcoin?.try) { S.bank.btcPrev = S.bank.btcPrice; S.bank.btcPrice = Math.round(cr.bitcoin.try); S.bank.liveSynced = true; }
+        if (cr?.ethereum?.try) { S.bank.ethPrev = S.bank.ethPrice; S.bank.ethPrice = Math.round(cr.ethereum.try); S.bank.liveSynced = true; }
+      }
+    } catch (_) {}
+    saveState();
+    renderAll();
+  }
+
+  // Audio
+  let audioCtx = null;
+  function beep(freq, dur = 0.06, type = 'sine', vol = 0.06) {
+    if (S.muted) return;
+    try {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+  const sfxCoin = () => { beep(780, 0.06); setTimeout(() => beep(1040, 0.08), 55); };
+  const sfxClick = () => beep(420, 0.05, 'triangle', 0.05);
+  const sfxErr = () => beep(170, 0.14, 'sawtooth', 0.06);
+
+  function addLog(msg) {
+    const d = getWorldDate();
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    S.logs.unshift(`[${formatDateTR(d)} ${hh}:${mm}] ${msg}`);
+    if (S.logs.length > 45) S.logs.pop();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.add('hidden'), 2400);
+  }
+
+  function getWorldDate() {
+    return new Date(S.worldTimeMs || Date.UTC(2000, 0, 1, 12, 0, 0));
+  }
+
+  function formatDateTR(d) {
+    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  }
+
+  function formatTimeTR(d) {
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`;
+  }
+
+  function calcAgeAt(d, by, bm, bd) {
+    let age = d.getUTCFullYear() - by;
+    const m = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    if (m < bm || (m === bm && day < bd)) age--;
+    return Math.max(0, age);
+  }
+
+  function getSeason() {
+    const m = getWorldDate().getUTCMonth(); // 0..11
+    if (m === 11 || m === 0 || m === 1) return SEASONS[3]; // Kış
+    if (m >= 2 && m <= 4) return SEASONS[0]; // İlkbahar
+    if (m >= 5 && m <= 7) return SEASONS[1]; // Yaz
+    return SEASONS[2]; // Sonbahar
+  }
+
+  function getActiveHousing() {
+    const ownedMatch = HOUSING_BUY.find(h => h.id === S.housing.activeId && S.housing.owned[h.id]);
+    if (ownedMatch) return { ...ownedMatch, isOwned: true, rent: 0 };
+    const rentMatch = HOUSING_RENT.find(h => h.id === S.housing.activeId);
+    if (rentMatch) return { ...rentMatch, isOwned: false };
+    return { ...HOUSING_RENT[0], isOwned: false };
+  }
+
+  function getApprenticeBonusPct() {
+    if (S.age < 18) return 0;
+    const totalXp = Object.values(S.sectorXp || {}).reduce((a, b) => a + b, 0);
+    if (totalXp <= 0) return 0;
+    return Math.min(40, Math.floor(totalXp / 20) * 5 + (totalXp >= 10 ? 10 : 0));
+  }
+
+  function getTrustDiscount() {
+    return Math.min(0.25, Math.floor((S.merchantTrust || 0) / 20) * 0.05);
+  }
+
+  function getSchoolStage() {
+    if (S.schoolDays >= 30) return { label: 'Lise Diploması', done: true, next: 30 };
+    if (S.schoolDays >= 20) return { label: 'Lise', done: false, next: 30 };
+    if (S.schoolDays >= 10) return { label: 'Ortaokul', done: false, next: 20 };
+    return { label: 'İlkokul', done: false, next: 10 };
+  }
+
+  function getDailyBusinessNet() {
+    let net = 0;
+    const bizBonus = S.uni.biz ? 1.15 : 1;
+    Object.entries(S.businesses || {}).forEach(([id, info]) => {
+      const b = BUSINESSES.find(x => x.id === id);
+      if (!b) return;
+      const rev = Math.round((b.baseDaily + (info.employees || 0) * b.empGain) * bizBonus);
+      const wages = (info.employees || 0) * b.empCost;
+      net += rev - wages;
+    });
+    return net;
+  }
+
+  function getDailyPassiveNet() {
+    let pol = 0;
+    if (S.politicsLevel > 0) {
+      const p = POLITICS_LADDER.find(x => x.level === S.politicsLevel);
+      if (p) pol = p.salaryDaily;
+    }
+    const soc = (S.social?.followers || 0) >= 100000 ? 650 : (S.social?.followers || 0) >= 10000 ? 180 : (S.social?.followers || 0) >= 1000 ? 35 : 0;
+    return getDailyBusinessNet() + (S.housing.aptsRented || 0) * APT_UNIT_RENT_DAILY + pol + soc;
+  }
+
+  function getNetWorth() {
+    let propVal = (S.housing.landCount || 0) * LAND_PRICE + ((S.housing.aptsIdle || 0) + (S.housing.aptsRented || 0)) * APT_UNIT_SELL_PRICE;
+    HOUSING_BUY.forEach(h => { if (S.housing.owned[h.id]) propVal += h.price; });
+    let bizVal = 0;
+    Object.entries(S.businesses || {}).forEach(([id, info]) => {
+      const b = BUSINESSES.find(x => x.id === id);
+      if (b && info.mode === 'buy') bizVal += b.buyPrice;
+    });
+    let itemVal = 0;
+    MARKET_ITEMS.forEach(it => { if (S.upgrades[it.id]) itemVal += Math.round(it.cost * 0.6); });
+    const stockVal = TRADE_GOODS.reduce((sum, g) => sum + (S.stock[g.id] || 0) * g.buy, 0);
+    const bankVal = S.bank.deposit + S.bank.goldQty * S.bank.goldPrice + S.bank.usdQty * S.bank.usdPrice + S.bank.eurQty * S.bank.eurPrice + S.bank.btcQty * S.bank.btcPrice + S.bank.ethQty * S.bank.ethPrice;
+    return Math.round(S.cash + bankVal + propVal + bizVal + itemVal + stockVal - S.bank.debt - (S.justiceDebt?.remaining || 0));
+  }
+
+  function clampStats() {
+    S.hp = Math.max(0, Math.min(100, Math.round(S.hp)));
+    S.hunger = Math.max(0, Math.min(100, Math.round(S.hunger)));
+    S.energy = Math.max(0, Math.min(100, Math.round(S.energy)));
+    S.morale = Math.max(0, Math.min(100, Math.round(S.morale)));
+    S.gpa = Math.max(0, Math.min(100, Math.round(S.gpa)));
+    S.merchantTrust = Math.max(0, Math.min(100, Math.round(S.merchantTrust)));
+    const nw = getNetWorth();
+    if (nw > S.bestCash) S.bestCash = nw;
+  }
+
+  function trackQuest(id, amt) {
+    S.quests.forEach(q => {
+      if (q.id === id && !q.claimed) q.progress = Math.min(q.target, q.progress + amt);
+    });
+  }
+
+  function addCash(amt) {
+    S.cash += amt;
+    S.totalEarned += amt;
+    trackQuest('earn', amt);
+    const nw = getNetWorth();
+    if (nw > S.bestCash) S.bestCash = nw;
+  }
+
+  function rollMarketPrices() {
+    S.bank.goldPrev = S.bank.goldPrice;
+    S.bank.usdPrev = S.bank.usdPrice;
+    S.bank.eurPrev = S.bank.eurPrice;
+    S.bank.btcPrev = S.bank.btcPrice;
+    S.bank.ethPrev = S.bank.ethPrice;
+    const jitter = (p, pct) => Math.max(1, p * (1 + (Math.random() * pct * 2 - pct)));
+    S.bank.goldPrice = Math.round(jitter(S.bank.goldPrice, 0.04));
+    S.bank.usdPrice = Math.round(jitter(S.bank.usdPrice, 0.03) * 100) / 100;
+    S.bank.eurPrice = Math.round(jitter(S.bank.eurPrice, 0.03) * 100) / 100;
+    S.bank.btcPrice = Math.round(jitter(S.bank.btcPrice, 0.07));
+    S.bank.ethPrice = Math.round(jitter(S.bank.ethPrice, 0.07));
+  }
+
+  function getInstallmentInterestPct(months) {
+    if (months <= 6) return 10;
+    return 10 + (months - 6) * 2;
+  }
+
+  function enterPrison(baseDays, reasonText, seizeStock = false) {
+    S.crimeCount = (S.crimeCount || 0) + 1;
+    S.totalArrests = (S.totalArrests || 0) + 1;
+    const mult = Math.min(3, S.crimeCount);
+    const totalDays = baseDays * mult;
+    const confiscated = S.cash;
+    S.cash = 0; // Bankadaki para korunur
+    if (seizeStock) {
+      Object.keys(S.stock).forEach(k => { S.stock[k] = 0; });
+    }
+    S.recordDays = 30;
+    S.prison = {
+      daysLeft: totalDays,
+      servedDays: totalDays,
+      workshopCredit: 0,
+      goodBehavior: 0,
+      eventPending: Math.random() < 0.45,
+      reason: `${reasonText} (${S.crimeCount}. suç → ${mult}× ceza: ${totalDays} gün${confiscated > 0 ? `, ₺${confiscated.toLocaleString('tr-TR')} nakite el konuldu` : ''}${seizeStock ? ', tezgah mallarına el konuldu' : ''})`
+    };
+    S.wanted = 0;
+    S.daysSinceCrime = 0;
+    S.hunger = 100; S.hp = 100; S.energy = 100;
+    addLog(`🚓 Cezaevine girdin! ${totalDays} gün ceza.${confiscated > 0 ? ` ₺${confiscated} nakit el konuldu (banka korundu).` : ''}`);
+    sfxErr();
+    saveState();
+    renderAll();
+  }
+
+  function releaseFromPrison() {
+    const rawDebt = Math.max(0, S.prison.servedDays * 100 - (S.prison.workshopCredit || 0));
+    S.prison = { daysLeft: 0, servedDays: 0, workshopCredit: 0, goodBehavior: 0, reason: '', eventPending: false };
+    if (rawDebt > 0) {
+      S.justiceDebt.remaining = Math.round(S.justiceDebt.remaining + rawDebt);
+      if (S.justiceDebt.installmentLeft <= 0) S.justiceDebt.graceDays = 30;
+      addLog(`Cezaevinden tahliye oldun! Çıkış borcu: ₺${rawDebt.toLocaleString('tr-TR')} (30 gün faizsiz süre).`);
+      showToast(`Tahliye! Borç: ₺${rawDebt}`);
+    } else {
+      addLog('Cezaevinden borçsuz tahliye oldun!');
+      showToast('Borçsuz tahliye!');
+    }
+    S.hunger = 100; S.hp = 100; S.energy = 100;
+    document.getElementById('prisonModal').classList.add('hidden');
+    saveState();
+    renderAll();
+  }
+
+  function stepPrisonDays(mode, count) {
+    if (S.prison.daysLeft <= 0) return;
+    const step = count === 'all' ? S.prison.daysLeft : Math.min(Number(count), S.prison.daysLeft);
+    let totalWorkRed = 0;
+    let totalXp = 0;
+    for (let i = 0; i < step; i++) {
+      if (S.prison.daysLeft <= 0) break;
+      S.prison.daysLeft--;
+      S.worldTimeMs += 86400000;
+      S.day++;
+      S.schoolToday = false;
+      const pd = getWorldDate();
+      const pyr = pd.getUTCFullYear();
+      if (pd.getUTCMonth() + 1 === S.birthMonth && pd.getUTCDate() === S.birthDay && pyr > (S.lastBirthdayYear || 0)) {
+        S.lastBirthdayYear = pyr;
+        S.age = calcAgeAt(pd, S.birthYear, S.birthMonth, S.birthDay);
+        addLog(`🎂 Cezaevindeyken ${S.age} yaşına girdin.`);
+        if (S.age >= 18 && !S.unlock18Shown) {
+          S.unlock18Shown = true;
+          document.getElementById('unlock18Modal').classList.remove('hidden');
+        }
+      }
+      rollMarketPrices();
+      S.hunger = 100; S.hp = 100; S.energy = 100;
+      if (S.bank.deposit > 0) S.bank.deposit += Math.round(S.bank.deposit * 0.04);
+      if (S.bank.debt > 0) S.bank.debt += Math.max(5, Math.round(S.bank.debt * 0.06));
+      if (mode === 'work') {
+        totalWorkRed += 30;
+        totalXp += 2;
+        S.prison.goodBehavior = Math.min(100, (S.prison.goodBehavior || 0) + 5);
+      } else if (mode === 'read') {
+        S.morale = Math.min(100, S.morale + 5);
+        S.rep += 3;
+        S.prison.goodBehavior = Math.min(100, (S.prison.goodBehavior || 0) + 4);
+      }
+      // Good behavior early release (up to 20% off remaining once >= 60)
+      if (S.prison.goodBehavior >= 60 && S.prison.daysLeft > 2 && Math.random() < 0.08) {
+        const cut = Math.max(1, Math.floor(S.prison.daysLeft * 0.2));
+        S.prison.daysLeft = Math.max(0, S.prison.daysLeft - cut);
+        addLog(`✨ İyi hal indirimi! Cezandan ${cut} gün düşüldü.`);
+      }
+    }
+    if (totalWorkRed > 0) {
+      S.prison.workshopCredit += totalWorkRed;
+      S.sectorXp.tailor = (S.sectorXp.tailor || 0) + totalXp;
+    }
+    if (S.prison.daysLeft <= 0) {
+      releaseFromPrison();
+    } else {
+      addLog(`Cezaevinde ${step} gün (${mode === 'work' ? 'Atölye' : mode === 'read' ? 'Kitap & Spor' : 'Boş'}) geçirildi.`);
+      saveState();
+      renderAll();
+    }
+  }
+
+  function onNewDay() {
+    S.day++;
+    S.schoolToday = false;
+    const d = getWorldDate();
+    const yr = d.getUTCFullYear();
+    const mo = d.getUTCMonth() + 1;
+    const da = d.getUTCDate();
+
+    // Yearly birthday check based on player's chosen birth date
+    if (mo === S.birthMonth && da === S.birthDay && yr > (S.lastBirthdayYear || 0)) {
+      S.lastBirthdayYear = yr;
+      S.age = calcAgeAt(d, S.birthYear, S.birthMonth, S.birthDay);
+      const nw = Math.max(0, getNetWorth());
+      const bdayGift = Math.round(nw * 0.01 * S.age);
+      if (bdayGift > 0) addCash(bdayGift);
+      S.morale += 15;
+      addLog(`🎂 Doğum günün kutlu olsun! ${S.age} yaşına girdin! Ödül: +₺${bdayGift.toLocaleString('tr-TR')} (Servetin %1'i × ${S.age} yaş)`);
+      showToast(`🎂 ${S.age} Yaş! +₺${bdayGift.toLocaleString('tr-TR')}`);
+      if (S.age >= 18 && !S.unlock18Shown) {
+        S.unlock18Shown = true;
+        document.getElementById('unlock18Modal').classList.remove('hidden');
+        addLog('🎉 18 yaşına girdin! Banka, Emlak, İşletmeler ve Üniversite açıldı.');
+      }
+    }
+
+      rollMarketPrices();
+
+      // Pet upkeep
+      if (S.upgrades.pet) {
+        if (S.cash >= 12) { S.cash -= 12; S.morale += 10; }
+        else { S.morale -= 4; }
+      }
+
+      // Passive income (businesses + rented apartments)
+      const passive = getDailyPassiveNet();
+      if (passive !== 0) {
+        if (passive > 0) addCash(passive);
+        else S.cash = Math.max(0, S.cash + passive);
+        addLog(`Gün ${S.day}: İşletme/kira net geliri ${passive >= 0 ? '+' : ''}₺${passive.toLocaleString('tr-TR')}`);
+      }
+
+      // Scholarship check every 10 school days
+      if (S.schoolDays > 0 && S.schoolDays < 30 && S.day % 10 === 0 && S.gpa >= 70) {
+        const burs = S.gpa >= 85 ? 140 : 90;
+        addCash(burs);
+        addLog(`🎓 Başarı bursu hesabına yattı: +₺${burs}`);
+      }
+
+      // Monthly rent & utility bills (every 30 days)
+      const hs = getActiveHousing();
+      const elecDisc = S.uni.elec ? 0.75 : 1;
+      const totalBizRent = Object.entries(S.businesses || {}).reduce((sum, [id, info]) => {
+        const b = BUSINESSES.find(x => x.id === id);
+        return sum + (b && info.mode === 'rent' ? b.rentMonthly : 0);
+      }, 0);
+      const winterBillMult = getSeason().id === 'winter' ? 1.25 : 1;
+      const dueRentBills = Math.round(hs.rent + hs.bills * elecDisc * winterBillMult + totalBizRent);
+      if (dueRentBills > 0) {
+        S.housing.nextBillDays--;
+        if (S.housing.nextBillDays <= 0) {
+          if (S.cash >= dueRentBills) {
+            S.cash -= dueRentBills;
+            S.housing.nextBillDays = 30;
+            S.housing.rentGrace = 0;
+            addLog(`Aylık kira & faturalar ödendi: -₺${dueRentBills.toLocaleString('tr-TR')}`);
+          } else {
+            S.housing.rentGrace = (S.housing.rentGrace || 0) + 1;
+            addLog(`⚠️ Kira/fatura ödenemedi! (₺${dueRentBills}) • Ek süre: ${5 - S.housing.rentGrace} gün`);
+            if (S.housing.rentGrace >= 5) {
+              S.housing.activeId = 'shelter';
+              S.housing.rentGrace = 0;
+              S.housing.nextBillDays = 30;
+              addLog('Kira ödenmediği için Belediye Misafirhanesine geçtin.');
+            }
+          }
+        }
+      }
+
+      // Car impound countdown
+      if (S.carImpoundDays > 0) {
+        S.carImpoundDays--;
+        if (S.carImpoundDays === 0) addLog('🚗 Bağlanan aracın serbest bırakıldı! Artık kullanabilirsin.');
+      }
+
+      // Mandatory military check for males at 20+
+      if (S.gender === 'Erkek' && S.age >= 20 && S.military.status === 'none' && S.prison.daysLeft <= 0) {
+        openMilitaryModal();
+      } else if (S.gender === 'Erkek' && S.age >= 20 && S.military.status === 'deferred' && S.age >= (S.military.deferredUntilAge || 28)) {
+        S.military.status = 'none';
+        addLog('Askerlik tecil süren doldu! Şubeye bekleniyorsun.');
+        openMilitaryModal();
+      }
+
+      // Clean record timer
+      if (S.recordDays > 0 && S.prison.daysLeft <= 0) {
+        S.recordDays--;
+        if (S.recordDays === 0) addLog('✅ Sabıka kaydın temizlendi! Tüm sigortalı işler açık.');
+      }
+
+      // Wanted level & auto-capture
+      if (S.prison.daysLeft <= 0 && S.wanted > 0) {
+        S.daysSinceCrime++;
+        if (S.daysSinceCrime >= 10) {
+          S.wanted = Math.max(0, S.wanted - 5);
+          S.daysSinceCrime = 0;
+          addLog(`10 gün suç işlemedin: Aranma %5 azaldı (%${S.wanted}).`);
+        }
+        if (S.wanted >= 100) {
+          addLog('🚨 Aranma seviyen %100! Polis seni yakaladı.');
+          enterPrison(10, 'Yüksek aranma kararı');
+          return;
+        } else if (S.wanted >= 60 && Math.random() < (S.wanted >= 80 ? 0.35 : 0.18)) {
+          addLog('🚨 Yakalanma kararı nedeniyle gözaltına alındın!');
+          enterPrison(8, 'Aranma kararıyla yakalandın');
+          return;
+        }
+      }
+
+      // Justice debt grace, auto-installments & 2% daily overdue interest
+      if (S.justiceDebt.remaining > 0 && S.prison.daysLeft <= 0) {
+        if (S.justiceDebt.installmentLeft > 0) {
+          S.justiceDebt.nextDueDays--;
+          if (S.justiceDebt.nextDueDays <= 0) {
+            const due = Math.min(S.justiceDebt.remaining, S.justiceDebt.installmentAmount);
+            if (S.cash >= due) {
+              S.cash -= due;
+              S.justiceDebt.remaining = Math.max(0, S.justiceDebt.remaining - due);
+              S.justiceDebt.installmentLeft--;
+              S.justiceDebt.nextDueDays = 30;
+              addLog(`Adli borç taksiti otomatik kesildi: -₺${due}`);
+              if (S.justiceDebt.remaining <= 0) {
+                S.justiceDebt.installmentLeft = 0;
+                S.justiceDebt.installmentMonths = 0;
+                addLog('✅ Adli borcun tamamen kapandı!');
+              }
+            } else {
+              const fee = Math.max(5, Math.round(S.justiceDebt.remaining * 0.02));
+              S.justiceDebt.remaining += fee;
+              addLog(`Taksit ödenemedi! Adli borca günlük %2 faiz: +₺${fee}`);
+            }
+          }
+        } else if (S.justiceDebt.graceDays > 0) {
+          S.justiceDebt.graceDays--;
+          if (S.justiceDebt.graceDays === 0) addLog('⚠️ 30 günlük faizsiz süre doldu! Günlük %2 faiz işleyecek.');
+        } else {
+          const fee = Math.max(5, Math.round(S.justiceDebt.remaining * 0.02));
+          S.justiceDebt.remaining += fee;
+          addLog(`Adli borç günlük %2 faiz: +₺${fee}`);
+        }
+      }
+
+      // Bank daily interest
+      if (S.bank.deposit > 0) {
+        const gain = Math.round(S.bank.deposit * 0.04);
+        S.bank.deposit += gain;
+      }
+      if (S.bank.debt > 0) {
+        const fee = Math.max(5, Math.round(S.bank.debt * 0.06));
+        S.bank.debt += fee;
+      }
+  }
+
+  function advanceTime(mins) {
+    const prevDayKey = formatDateTR(getWorldDate());
+    const prevMs = S.worldTimeMs;
+    S.worldTimeMs += mins * 60 * 1000;
+    const daysCrossed = Math.floor(S.worldTimeMs / 86400000) - Math.floor(prevMs / 86400000);
+    if (daysCrossed > 0) {
+      // Process each crossed day cleanly (cap single burst to 400 to avoid runaway)
+      const loops = Math.min(400, daysCrossed);
+      const savedEnd = S.worldTimeMs;
+      for (let i = 1; i <= loops; i++) {
+        S.worldTimeMs = (Math.floor(prevMs / 86400000) + i) * 86400000 + 1000;
+        onNewDay();
+        if (S.prison.daysLeft > 0) { S.worldTimeMs = savedEnd; break; }
+      }
+      S.worldTimeMs = savedEnd;
+    }
+    S.minutes = getWorldDate().getUTCHours() * 60 + getWorldDate().getUTCMinutes();
+    if (prevDayKey !== formatDateTR(getWorldDate())) {
+      S.age = calcAgeAt(getWorldDate(), S.birthYear, S.birthMonth, S.birthDay);
+    }
+    if (S.hunger <= 10) S.hp -= 6;
+    if (S.energy <= 5) S.morale -= 5;
+    clampStats();
+    if (S.hp <= 0 || (S.hunger <= 0 && S.energy <= 0)) {
+      gameOver = true;
+      document.getElementById('goDay').textContent = S.day;
+      document.getElementById('goBest').textContent = `₺${S.bestCash.toLocaleString('tr-TR')}`;
+      document.getElementById('goReason').textContent = S.hp <= 0 ? 'Sağlığın tükendi ve hastaneye kaldırıldın.' : 'Açlık ve yorgunluktan bayıldın.';
+      document.getElementById('gameOverModal').classList.remove('hidden');
+    }
+  }
+
+  function maybeTriggerEvent() {
+    if (activeEvent || S.prison.daysLeft > 0 || Math.random() > 0.14) return;
+    activeEvent = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+    renderEventBox();
+  }
+
+  function renderEventBox() {
+    const box = document.getElementById('eventBox');
+    if (!activeEvent) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    document.getElementById('eventTitle').textContent = activeEvent.title;
+    document.getElementById('eventDesc').textContent = activeEvent.desc;
+    const ch = document.getElementById('eventChoices');
+    ch.innerHTML = '';
+    activeEvent.choices.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-2.5 py-2 text-[11px] font-bold text-amber-100';
+      btn.textContent = c.label;
+      btn.addEventListener('click', () => {
+        c.fn();
+        activeEvent = null;
+        clampStats(); saveState(); renderAll(); sfxClick();
+      });
+      ch.appendChild(btn);
+    });
+  }
+
+  function getRankInfo() {
+    let cur = RANKS[0], next = RANKS[1] || RANKS[0];
+    for (let i = 0; i < RANKS.length; i++) {
+      if (S.totalEarned >= RANKS[i].min) {
+        cur = RANKS[i];
+        next = RANKS[i + 1] || RANKS[i];
+      }
+    }
+    const pct = next === cur ? 100 : Math.min(100, Math.round(((S.totalEarned - cur.min) / (next.min - cur.min)) * 100));
+    return { cur, next, pct };
+  }
+
+  function renderWork() {
+    const el = document.getElementById('workList');
+    el.innerHTML = '';
+    const appBonus = getApprenticeBonusPct();
+    if (S.schoolToday) {
+      const note = document.createElement('div');
+      note.className = 'bg-amber-500/10 border border-amber-400/35 rounded-xl px-2.5 py-1.5 text-[10px] font-bold text-amber-200';
+      note.textContent = '📚 Bugün okula gittin: İşte/satışta enerji +%40 daha hızlı tükenir.';
+      el.appendChild(note);
+    }
+    let unlocked = 0;
+    WORK_TASKS.forEach(t => {
+      const lockedAge = t.minAge && S.age < t.minAge;
+      const lockedUpg = t.reqUpg && !S.upgrades[t.reqUpg];
+      const lockedEdu = (t.reqEdu && !S.edu[t.reqEdu]) || (t.reqEdu2 && !S.edu[t.reqEdu2]);
+      const lockedUni = t.reqUni && !S.uni[t.reqUni];
+      const lockedFollowers = t.reqFollowers && (S.social?.followers || 0) < t.reqFollowers;
+      const lockedRecord = t.recordSensitive && S.recordDays > 0;
+      const locked = lockedAge || lockedUpg || lockedEdu || lockedUni || lockedFollowers || lockedRecord;
+      const lockText = lockedRecord
+        ? `Sabıka Engeli (${S.recordDays} gün kaldı)`
+        : (lockedAge && t.insured)
+          ? `Sigorta Zorunlu • 18+ (Şu an ${S.age})`
+          : lockedAge ? `${t.minAge} yaş gerekli (Şu an ${S.age})` : t.reqLabel;
+      if (!locked) unlocked++;
+      let effEnergy = S.schoolToday ? Math.ceil(t.energy * 1.4) : t.energy;
+      if (S.upgrades.sneakers && (t.id === 'courier' || t.id === 'flyer')) effEnergy = Math.max(4, effEnergy - 2);
+      if (S.upgrades.helmet && t.id === 'moto_courier') effEnergy = Math.max(6, effEnergy - 4);
+      const noEnergy = S.energy < effEnergy;
+      let minG = t.gainMin, maxG = t.gainMax;
+      if (t.id === 'bottles' && S.upgrades.shoes) { minG += 15; maxG += 15; }
+      if (t.id === 'bottles' && S.upgrades.backpack) { minG += 12; maxG += 12; }
+      if (t.sector === 'auto' || t.id === 'renovate') { if (S.upgrades.tools) { minG = Math.round(minG * 1.15); maxG = Math.round(maxG * 1.15); } }
+      if (t.insured && appBonus > 0) { minG = Math.round(minG * (1 + appBonus / 100)); maxG = Math.round(maxG * (1 + appBonus / 100)); }
+      if (S.upgrades.phone2) { minG = Math.round(minG * 1.1); maxG = Math.round(maxG * 1.1); }
+      else if (S.upgrades.phone1) { minG = Math.round(minG * 1.05); maxG = Math.round(maxG * 1.05); }
+      if (S.upgrades.laptop && (t.id === 'office' || t.reqUni === 'software')) { minG = Math.round(minG * 1.12); maxG = Math.round(maxG * 1.12); }
+      if (S.upgrades.suit && (t.id === 'office' || t.reqUni)) { minG = Math.round(minG * 1.1); maxG = Math.round(maxG * 1.1); }
+
+      const badge = t.isApprentice
+        ? `<span class="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">Çırak</span>`
+        : (t.insured && appBonus > 0) ? `<span class="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">+%${appBonus}</span>` : '';
+      const subText = locked ? lockText : `-${effEnergy} Enerji · ${t.hunger < 0 ? `+${Math.abs(t.hunger)} Açlık` : `-${t.hunger} Açlık`} · ${t.mins} dk${t.sector ? ` · XP:${S.sectorXp[t.sector] || 0}` : ''}`;
+
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = locked || noEnergy || gameOver || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-white truncate">${t.name}${badge}</div>
+          <div class="text-[10px] ${locked ? 'text-amber-300/80' : 'text-slate-400'} truncate">${subText}</div>
+        </div>
+        <div class="shrink-0 text-right">
+          <div class="text-xs font-black ${locked ? 'text-slate-500' : 'text-emerald-300'} tabular-nums">${locked ? (lockedRecord ? 'Sicil' : t.insured ? '18+' : 'Kilitli') : `₺${minG}-${maxG}`}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        if (locked || gameOver || S.prison.daysLeft > 0) return;
+        if (S.energy < effEnergy) { sfxErr(); return showToast('Yeterli enerjin yok, önce dinlen!'); }
+        let earn = minG + Math.floor(Math.random() * (maxG - minG + 1));
+        if (S.upgrades.clothes && Math.random() < 0.2) earn += 15;
+        if (S.upgrades.perfume2 && Math.random() < 0.35) earn += 35;
+        else if (S.upgrades.perfume1 && Math.random() < 0.25) earn += 15;
+        S.energy -= effEnergy;
+        S.hunger -= t.hunger;
+        S.morale += t.morale;
+        if (t.sector) {
+          S.sectorXp[t.sector] = (S.sectorXp[t.sector] || 0) + 10;
+          S.merchantTrust = Math.min(100, S.merchantTrust + 1);
+        }
+        addCash(earn);
+        trackQuest('work', 1);
+        addLog(`${t.name}: +₺${earn}${t.sector ? ` (+10 ${SECTOR_LABELS[t.sector]} XP)` : ''}`);
+        advanceTime(t.mins);
+        maybeTriggerEvent();
+        saveState(); sfxCoin(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+
+    // Riskli Yollar section
+    const hdr = document.createElement('div');
+    hdr.className = 'mt-2 pt-2 border-t border-rose-500/30 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-rose-300';
+    hdr.innerHTML = `<span>Riskli Yollar (Yüksek Risk)</span><span class="tabular-nums">Aranma: %${S.wanted}</span>`;
+    el.appendChild(hdr);
+
+    const nextMult = Math.min(3, (S.crimeCount || 0) + 1);
+    CRIME_TASKS.forEach(c => {
+      const hasCar = !!(S.upgrades.car1 || S.upgrades.car2 || S.upgrades.car3);
+      const lockedAge = c.minAge && S.age < c.minAge;
+      const lockedEdu = c.reqEdu && !S.edu[c.reqEdu];
+      const lockedCar = c.isPirate && (!hasCar || S.carImpoundDays > 0);
+      const locked = lockedAge || lockedEdu || lockedCar;
+      const effEnergy = S.schoolToday ? Math.ceil(c.energy * 1.4) : c.energy;
+      const effCatch = Math.min(98, c.catchChance + Math.floor(S.wanted * 0.25));
+      const noEnergy = S.energy < effEnergy;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2 border-rose-500/35 bg-rose-950/25 hover:bg-rose-950/45';
+      btn.disabled = locked || noEnergy || gameOver || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-rose-200 truncate">${c.name}</div>
+          <div class="text-[10px] text-rose-300/80 truncate">${locked ? (lockedAge ? `${c.minAge}+ gerekli` : lockedCar ? (S.carImpoundDays > 0 ? `Araba Bağlı (${S.carImpoundDays}g)` : 'Otomobil gerekli') : 'Bilgisayar Kursu gerekli') : c.isPirate ? `Yakalanma: %${effCatch} · Araç bağlama + ₺1.500 ceza` : `Yakalanma: %${effCatch} · Ceza: ${c.baseDays * nextMult}g (${nextMult}×)`}</div>
+        </div>
+        <div class="shrink-0 text-right">
+          <div class="text-xs font-black text-amber-300 tabular-nums">${locked ? 'Kilitli' : `₺${c.gainMin}-${c.gainMax}`}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        if (locked || gameOver || S.prison.daysLeft > 0) return;
+        if (S.energy < effEnergy) { sfxErr(); return showToast('Yeterli enerjin yok!'); }
+        S.energy -= effEnergy;
+        S.wanted = Math.min(100, S.wanted + 10);
+        S.daysSinceCrime = 0;
+        if (Math.random() * 100 < effCatch) {
+          if (c.isPirate) {
+            S.carImpoundDays = 15;
+            S.justiceDebt.remaining += 1500;
+            if (S.justiceDebt.installmentLeft <= 0) S.justiceDebt.graceDays = 30;
+            addLog('🚓 Korsan taşımacılıkta yakalandın! Araban 15 gün bağlandı + ₺1.500 trafik cezası.');
+            showToast('Araba bağlandı! +₺1.500 ceza');
+            sfxErr(); saveState(); renderAll();
+            return;
+          }
+          enterPrison(c.baseDays, `${c.name} sırasında yakalandın`, !!c.seizeStock);
+          return;
+        }
+        const earn = c.gainMin + Math.floor(Math.random() * (c.gainMax - c.gainMin + 1));
+        addCash(earn);
+        addLog(`⚠️ ${c.name} başarılı: +₺${earn} (Aranma %${S.wanted})`);
+        showToast(`+₺${earn} • Aranma %${S.wanted}`);
+        advanceTime(c.mins);
+        saveState(); sfxCoin(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+    document.getElementById('workCountTxt').textContent = `${unlocked}/${WORK_TASKS.length} Açık`;
+  }
+
+  function renderNeeds() {
+    const el = document.getElementById('needsList');
+    el.innerHTML = '';
+    const foodDisc = (S.upgrades.home_app ? 0.8 : 1) * (S.uni.gastro ? 0.75 : 1);
+    const medDisc = (S.uni.pharm ? 0.5 : 1) * (S.upgrades.health_ins ? 0.4 : 1);
+    NEEDS.forEach(n => {
+      let cost = n.cost;
+      if (n.tag === 'Yemek' || n.tag === 'İçecek') cost = Math.round(cost * foodDisc);
+      if (n.id === 'med') cost = Math.round(cost * medDisc);
+      const canAfford = S.cash >= cost;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = !canAfford || gameOver || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-white truncate">${n.name}</div>
+          <div class="text-[10px] text-slate-400 truncate">${n.desc}</div>
+        </div>
+        <div class="shrink-0 px-2 py-0.5 rounded-lg bg-slate-900 text-[11px] font-black ${cost === 0 ? 'text-sky-300' : 'text-amber-300'} tabular-nums">
+          ${cost === 0 ? 'Ücretsiz' : `₺${cost}`}
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        if (!canAfford || gameOver || S.prison.daysLeft > 0) return;
+        S.cash -= cost;
+        if (n.id === 'sleep') {
+          const hs = getActiveHousing();
+          const season = getSeason();
+          let enGain = hs.sleepEn, hpGain = hs.sleepHp, mrGain = hs.sleepMr;
+          if (S.upgrades.bag) { enGain += 25; hpGain += 10; }
+          if (S.upgrades.console) mrGain += 25;
+          if (season.id === 'winter' && !hs.coldSafe && !S.upgrades.bag && !S.upgrades.coat) {
+            hpGain -= 16;
+            addLog('❄️ Kış gecesi soğukta uyudun (-16 Sağlık).');
+          }
+          if (season.id === 'summer' && S.housing.owned.summerhouse) mrGain += 20;
+          S.energy += enGain; S.hp += hpGain; S.morale += mrGain; S.hunger += n.hg;
+          addLog(`Gece uykusu (${hs.name}).`);
+        } else if (n.hobby === 'library') {
+          S.gpa = Math.min(100, S.gpa + 8); S.rep += 6; S.morale += 8; S.energy += n.en; S.hunger += n.hg;
+          addLog(`📚 Kütüphanede ders çalıştın (Not Ort: ${S.gpa}).`);
+        } else if (n.hobby === 'football') {
+          S.hp += n.hp; S.morale += n.mr; S.energy += n.en; S.hunger += n.hg;
+          if (Math.random() < 0.35) { addCash(35); addLog('⚽ Futbol turnuvasında ödül kazandın (+₺35)!'); }
+          else addLog('⚽ Mahalle futbolu iyi geldi (+20 Moral).');
+        } else if (n.hobby === 'chat') {
+          S.merchantTrust = Math.min(100, S.merchantTrust + 5); S.morale += 14; S.energy += n.en; S.hunger += n.hg;
+          addLog(`☕ Esnafla sohbet ettin (Güven: ${S.merchantTrust}/100).`);
+        } else {
+          S.hunger += n.hg; S.hp += n.hp; S.energy += n.en; S.morale += n.mr;
+          if (n.tag === 'Yemek' || n.tag === 'İçecek') trackQuest('eat', 1);
+          addLog(`${n.name} yaptın.`);
+        }
+        advanceTime(n.mins);
+        saveState(); sfxClick(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+  }
+
+  function renderStock() {
+    const el = document.getElementById('stockPane');
+    el.innerHTML = '';
+    const season = getSeason();
+    const trustDisc = getTrustDiscount();
+    const info = document.createElement('div');
+    info.className = 'bg-slate-900/70 border border-slate-700/70 rounded-xl px-2.5 py-2 text-[10px] text-slate-300 leading-snug';
+    info.textContent = `Mevsim: ${season.icon} ${season.name} • Esnaf Güveni indirimi: %${Math.round(trustDisc * 100)}. ${season.id === 'summer' ? 'Yazın Su çok kârlı!' : season.id === 'winter' ? 'Kışın Mendil, Şemsiye ve Bere çok kârlı!' : 'Ürünleri toptan alıp kârla sat.'}`;
+    el.appendChild(info);
+
+    TRADE_GOODS.forEach(g => {
+      const qty = S.stock[g.id] || 0;
+      const effBuy = Math.max(1, Math.round(g.buy * (1 - trustDisc)));
+      const peak = g.peakSeason === season.id;
+      const mult = peak ? 1.35 : 1;
+      const waterTermos = g.id === 'water' && season.id === 'summer' && S.upgrades.thermos ? 1.25 : 1;
+      const sMin = Math.round(g.sellMin * mult * waterTermos);
+      const sMax = Math.round(g.sellMax * mult * waterTermos);
+      const card = document.createElement('div');
+      card.className = `bg-slate-900/80 border ${peak ? 'border-amber-400/50' : 'border-slate-700/70'} rounded-xl p-2.5 flex flex-col gap-2`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-white">${g.name}${peak ? ' <span class="text-[9px] text-amber-300">★ Talep Yüksek</span>' : ''}</div>
+            <div class="text-[10px] text-slate-400">Alış: ₺${effBuy} • Satış: ₺${sMin}-${sMax}</div>
+          </div>
+          <div class="px-2 py-0.5 rounded-lg bg-slate-800 text-[11px] font-black text-sky-300 tabular-nums">Stok: ${qty}</div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-act="buy1" class="task-btn py-1.5 text-[11px] font-bold text-amber-300" ${S.cash < effBuy || gameOver || S.prison.daysLeft > 0 ? 'disabled' : ''}>Al (₺${effBuy})</button>
+          <button data-act="buy5" class="task-btn py-1.5 text-[11px] font-bold text-amber-200" ${S.cash < effBuy * 5 || gameOver || S.prison.daysLeft > 0 ? 'disabled' : ''}>5 Al (₺${effBuy * 5})</button>
+          <button data-act="sell" class="task-btn py-1.5 text-[11px] font-bold text-emerald-300" ${qty < 1 || S.energy < (S.schoolToday ? Math.ceil(g.energy * 1.4) : g.energy) || gameOver || S.prison.daysLeft > 0 ? 'disabled' : ''}>1 Sat</button>
+        </div>
+      `;
+      card.querySelector('[data-act="buy1"]').addEventListener('click', () => {
+        if (S.cash < effBuy) return;
+        S.cash -= effBuy; S.stock[g.id] = qty + 1;
+        addLog(`Tezgaha 1 ${g.name} aldın (-₺${effBuy}).`);
+        sfxClick(); saveState(); renderAll();
+      });
+      card.querySelector('[data-act="buy5"]').addEventListener('click', () => {
+        if (S.cash < effBuy * 5) return;
+        S.cash -= effBuy * 5; S.stock[g.id] = qty + 5;
+        addLog(`Tezgaha 5 ${g.name} aldın (-₺${effBuy * 5}).`);
+        sfxClick(); saveState(); renderAll();
+      });
+      card.querySelector('[data-act="sell"]').addEventListener('click', () => {
+        const effEn = S.schoolToday ? Math.ceil(g.energy * 1.4) : g.energy;
+        if ((S.stock[g.id] || 0) < 1 || S.energy < effEn) return;
+        S.stock[g.id]--; S.energy -= effEn;
+        const sellPrice = sMin + Math.floor(Math.random() * (sMax - sMin + 1));
+        addCash(sellPrice); trackQuest('work', 1);
+        addLog(`${g.name} sattın: +₺${sellPrice} (Kâr: ₺${sellPrice - effBuy})`);
+        advanceTime(g.mins); maybeTriggerEvent();
+        sfxCoin(); saveState(); renderAll();
+      });
+      el.appendChild(card);
+    });
+  }
+
+  function renderUpgrades() {
+    const el = document.getElementById('upgradeList');
+    el.innerHTML = '';
+    const cats = [...new Set(MARKET_ITEMS.map(x => x.cat))];
+    cats.forEach(cat => {
+      const h = document.createElement('div');
+      h.className = 'text-[10px] font-black uppercase tracking-wider text-sky-300 mt-1 px-1';
+      h.textContent = cat;
+      el.appendChild(h);
+      MARKET_ITEMS.filter(x => x.cat === cat).forEach(u => {
+        const owned = !!S.upgrades[u.id];
+        const lockedAge = u.minAge && S.age < u.minAge;
+        const canAfford = S.cash >= u.cost;
+        const btn = document.createElement('button');
+        btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+        btn.disabled = owned || lockedAge || !canAfford || gameOver || S.prison.daysLeft > 0;
+        btn.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-white truncate">${u.name}</div>
+            <div class="text-[10px] ${lockedAge ? 'text-amber-300/80' : 'text-slate-400'} leading-snug">${lockedAge ? `${u.minAge} yaş gerekli` : u.desc}</div>
+          </div>
+          <div class="shrink-0 px-2 py-0.5 rounded-lg bg-slate-900 text-[11px] font-black ${owned ? 'text-emerald-400' : lockedAge ? 'text-slate-500' : 'text-amber-300'} tabular-nums">
+            ${owned ? 'Alındı' : lockedAge ? `${u.minAge}+` : `₺${u.cost.toLocaleString('tr-TR')}`}
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          if (owned || lockedAge || !canAfford) return;
+          S.cash -= u.cost; S.upgrades[u.id] = true; S.rep += u.rep || 15;
+          addLog(`Marketten alındı: ${u.name} (+${u.rep || 15} ★)`);
+          showToast(`${u.name} alındı!`);
+          saveState(); sfxCoin(); renderAll();
+        });
+        el.appendChild(btn);
+      });
+    });
+  }
+
+  function renderEstate() {
+    const el = document.getElementById('estatePane');
+    el.innerHTML = '';
+    const active = getActiveHousing();
+    const sumCard = document.createElement('div');
+    sumCard.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 text-[11px] flex flex-col gap-1';
+    sumCard.innerHTML = `
+      <div class="flex justify-between"><span class="text-slate-400">Barınma:</span><strong class="text-sky-300">${active.name}</strong></div>
+      <div class="flex justify-between"><span class="text-slate-400">Arsa / Boş Daire / Kiralık:</span><strong class="text-amber-300 tabular-nums">${S.housing.landCount} / ${S.housing.aptsIdle} / ${S.housing.aptsRented}</strong></div>
+    `;
+    el.appendChild(sumCard);
+
+    // Quick Action Buttons: Land Construction & Small Businesses
+    const actRow = document.createElement('div');
+    actRow.className = 'grid grid-cols-2 gap-1.5';
+    const buildBtn = document.createElement('button');
+    buildBtn.className = 'task-btn py-2 text-[11px] font-bold text-amber-200 border-amber-500/40 bg-amber-500/10';
+    buildBtn.textContent = 'Arsa & İnşaat (18+)';
+    buildBtn.disabled = S.age < 18 || S.prison.daysLeft > 0;
+    buildBtn.addEventListener('click', openConstructionModal);
+    const bizBtn = document.createElement('button');
+    bizBtn.className = 'task-btn py-2 text-[11px] font-bold text-emerald-200 border-emerald-500/40 bg-emerald-500/10';
+    bizBtn.textContent = 'İşletmeler & Eleman';
+    bizBtn.disabled = S.age < 18 || S.prison.daysLeft > 0;
+    bizBtn.addEventListener('click', openBusinessModal);
+    actRow.appendChild(buildBtn); actRow.appendChild(bizBtn);
+    el.appendChild(actRow);
+
+    // Kiralık Evler
+    const hRent = document.createElement('div');
+    hRent.className = 'text-[10px] font-black uppercase tracking-wider text-sky-300 mt-1 px-1';
+    hRent.textContent = 'Barınma & Kiralık (30 günde bir)';
+    el.appendChild(hRent);
+    HOUSING_RENT.forEach(h => {
+      const isCur = S.housing.activeId === h.id && !active.isOwned;
+      const locked = h.minAge && S.age < h.minAge;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = isCur || locked || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div><div class="text-xs font-extrabold text-white">${h.name}</div><div class="text-[10px] text-slate-400">Kira: ₺${h.rent} · Fatura: ₺${h.bills} · Uyku +${h.sleepEn}</div></div>
+        <div class="text-[10px] font-black ${isCur ? 'text-emerald-400' : locked ? 'text-slate-500' : 'text-sky-300'}">${isCur ? 'Aktif' : locked ? `${h.minAge}+` : 'Geç'}</div>
+      `;
+      btn.addEventListener('click', () => {
+        S.housing.activeId = h.id; S.housing.nextBillDays = 30; S.housing.rentGrace = 0;
+        addLog(`Yeni barınma: ${h.name}`); saveState(); sfxClick(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+
+    // Satılık Mülkler
+    const hBuy = document.createElement('div');
+    hBuy.className = 'text-[10px] font-black uppercase tracking-wider text-amber-300 mt-1 px-1';
+    hBuy.textContent = 'Satılık Ev, Villa & Yazlık (18+)';
+    el.appendChild(hBuy);
+    HOUSING_BUY.forEach(h => {
+      const owned = !!S.housing.owned[h.id];
+      const isCur = S.housing.activeId === h.id && owned;
+      const locked = S.age < 18;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = isCur || (!owned && (locked || S.cash < h.price)) || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div><div class="text-xs font-extrabold text-white">${h.name}</div><div class="text-[10px] text-slate-400">Kira yok · Fatura: ₺${h.bills}/ay · +${h.rep} ★</div></div>
+        <div class="text-[10px] font-black ${isCur ? 'text-emerald-400' : owned ? 'text-sky-300' : 'text-amber-300'} tabular-nums">${isCur ? 'Yaşıyorsun' : owned ? 'Taşın' : `₺${h.price.toLocaleString('tr-TR')}`}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (owned) { S.housing.activeId = h.id; addLog(`${h.name} evine taşındın.`); }
+        else { S.cash -= h.price; S.housing.owned[h.id] = true; S.housing.activeId = h.id; S.rep += h.rep; addLog(`🎉 ${h.name} satın aldın!`); showToast(`${h.name} senin!`); }
+        saveState(); sfxCoin(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+  }
+
+  function calcPermitCost(floors) {
+    let total = 0;
+    for (let f = 1; f <= floors; f++) total += 1500 + f * 650;
+    return total;
+  }
+
+  function openConstructionModal() {
+    openModal('Arsa, Belediye İzni & Müteahhitlik', 'Arsa al, 1–100 kat ruhsatla inşa et veya daireleri sat/kiraya ver', (body) => {
+      const box = document.createElement('div');
+      box.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 text-xs flex flex-col gap-1.5';
+      box.innerHTML = `
+        <div class="flex justify-between"><span>Arsa Sayısı:</span><strong class="text-amber-300">${S.housing.landCount}</strong></div>
+        <div class="flex justify-between"><span>Boş Daireler:</span><strong class="text-sky-300">${S.housing.aptsIdle}</strong></div>
+        <div class="flex justify-between"><span>Kiradaki Daireler:</span><strong class="text-emerald-300">${S.housing.aptsRented} (₺${APT_UNIT_RENT_DAILY}/gün adet)</strong></div>
+      `;
+      body.appendChild(box);
+
+      const buyLand = document.createElement('button');
+      buyLand.className = 'task-btn w-full py-2 text-xs font-bold text-amber-300';
+      buyLand.textContent = `Arsa Satın Al (₺${LAND_PRICE.toLocaleString('tr-TR')})`;
+      buyLand.disabled = S.cash < LAND_PRICE;
+      buyLand.addEventListener('click', () => {
+        S.cash -= LAND_PRICE; S.housing.landCount++; S.rep += 120;
+        addLog('Yeni arsa satın aldın!'); saveState(); sfxCoin(); renderAll(); openConstructionModal();
+      });
+      body.appendChild(buyLand);
+
+      if (S.housing.landCount > 0) {
+        const buildBox = document.createElement('div');
+        buildBox.className = 'bg-slate-900/80 border border-amber-500/35 rounded-xl p-3 flex flex-col gap-2';
+        buildBox.innerHTML = `
+          <div class="text-xs font-extrabold text-amber-300">İnşaat Planla (1–100 Kat)</div>
+          <div class="flex justify-between text-[11px]"><label for="flRange">Kat Sayısı: <strong id="flVal" class="text-white">5 Kat</strong></label><span id="flPermit" class="text-rose-300 font-bold"></span></div>
+          <input id="flRange" type="range" min="1" max="100" value="5" class="w-full accent-amber-400">
+          <div id="flInfo" class="text-[10px] text-slate-300 leading-snug"></div>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button id="selfBuildBtn" class="task-btn py-2 text-[11px] font-bold text-sky-200">Kendin İnşa Et (Tek Katlı • ₺18.000)</button>
+            <button id="shareBuildBtn" class="task-btn py-2 text-[11px] font-bold text-amber-200">Müteahhite Kat Karşılığı Ver (%50 Daire Senin)</button>
+            <button id="paidBuildBtn" class="task-btn py-2 text-[11px] font-bold text-emerald-200">Müteahhite Ücretli Yaptır (%100 Daire Senin)</button>
+          </div>
+        `;
+        body.appendChild(buildBox);
+        const rng = buildBox.querySelector('#flRange');
+        const civDisc = S.uni.civil ? 0.85 : 1;
+        const upd = () => {
+          const fl = parseInt(rng.value, 10);
+          const permit = calcPermitCost(fl);
+          const buildCost = Math.round(fl * 16000 * civDisc);
+          const units = fl * 2;
+          buildBox.querySelector('#flVal').textContent = `${fl} Kat`;
+          buildBox.querySelector('#flPermit').textContent = `Ruhsat: ₺${permit.toLocaleString('tr-TR')}`;
+          buildBox.querySelector('#flInfo').textContent = `Toplam ${units} daire üretilir. Ücretli yapım toplamı: ₺${(permit + buildCost).toLocaleString('tr-TR')}${S.uni.civil ? ' (İnşaat Müh. %15 indirimli)' : ''}`;
+          buildBox.querySelector('#shareBuildBtn').disabled = S.cash < permit;
+          buildBox.querySelector('#paidBuildBtn').disabled = S.cash < permit + buildCost;
+        };
+        rng.addEventListener('input', upd); upd();
+        buildBox.querySelector('#selfBuildBtn').disabled = S.cash < 18000;
+        buildBox.querySelector('#selfBuildBtn').addEventListener('click', () => {
+          if (S.cash < 18000 || S.housing.landCount < 1) return;
+          S.cash -= 18000; S.housing.landCount--; S.housing.aptsIdle += 1; S.rep += 90;
+          addLog('Kendi tek katlı evini inşa ettin (+1 Daire).'); saveState(); sfxCoin(); renderAll(); openConstructionModal();
+        });
+        buildBox.querySelector('#shareBuildBtn').addEventListener('click', () => {
+          const fl = parseInt(rng.value, 10); const permit = calcPermitCost(fl);
+          if (S.cash < permit || S.housing.landCount < 1) return;
+          const got = Math.max(1, fl); // %50 of fl*2
+          S.cash -= permit; S.housing.landCount--; S.housing.aptsIdle += got; S.rep += fl * 15;
+          addLog(`Kat karşılığı ${fl} katlı bina tamamlandı! Payın: ${got} daire.`); saveState(); sfxCoin(); renderAll(); openConstructionModal();
+        });
+        buildBox.querySelector('#paidBuildBtn').addEventListener('click', () => {
+          const fl = parseInt(rng.value, 10); const permit = calcPermitCost(fl);
+          const buildCost = Math.round(fl * 16000 * civDisc);
+          if (S.cash < permit + buildCost || S.housing.landCount < 1) return;
+          const got = fl * 2;
+          S.cash -= permit + buildCost; S.housing.landCount--; S.housing.aptsIdle += got; S.rep += fl * 25;
+          addLog(`Anahtar teslim ${fl} katlı bina tamamlandı! ${got} daire senin.`); saveState(); sfxCoin(); renderAll(); openConstructionModal();
+        });
+      }
+
+      if (S.housing.aptsIdle > 0 || S.housing.aptsRented > 0) {
+        const sellPrice = Math.round(APT_UNIT_SELL_PRICE * (S.uni.arch ? 1.15 : 1));
+        const mgmt = document.createElement('div');
+        mgmt.className = 'grid grid-cols-2 gap-1.5 mt-1';
+        const rBtn = document.createElement('button');
+        rBtn.className = 'task-btn py-2 text-[11px] font-bold text-emerald-300';
+        rBtn.textContent = `1 Daireyi Kiralığa Koy`;
+        rBtn.disabled = S.housing.aptsIdle < 1;
+        rBtn.addEventListener('click', () => { S.housing.aptsIdle--; S.housing.aptsRented++; addLog('1 daire kiraya verildi (+₺95/gün).'); saveState(); renderAll(); openConstructionModal(); });
+        const sBtn = document.createElement('button');
+        sBtn.className = 'task-btn py-2 text-[11px] font-bold text-amber-300';
+        sBtn.textContent = `1 Daire Sat (+₺${sellPrice.toLocaleString('tr-TR')})`;
+        sBtn.disabled = S.housing.aptsIdle < 1;
+        sBtn.addEventListener('click', () => { S.housing.aptsIdle--; addCash(sellPrice); addLog(`1 daire sattın: +₺${sellPrice.toLocaleString('tr-TR')}`); saveState(); sfxCoin(); renderAll(); openConstructionModal(); });
+        mgmt.appendChild(rBtn); mgmt.appendChild(sBtn);
+        if (S.housing.aptsRented > 0) {
+          const uBtn = document.createElement('button');
+          uBtn.className = 'task-btn col-span-2 py-1.5 text-[11px] font-bold text-sky-300';
+          uBtn.textContent = `1 Daireyi Kiradan Çıkar (Satmak İçin Boşalt)`;
+          uBtn.addEventListener('click', () => { S.housing.aptsRented--; S.housing.aptsIdle++; addLog('1 daire kiradan çıkarılıp boşaltıldı.'); saveState(); renderAll(); openConstructionModal(); });
+          mgmt.appendChild(uBtn);
+        }
+        body.appendChild(mgmt);
+      }
+    });
+  }
+
+  function openBusinessModal() {
+    openModal('Küçük İşletmeler & Elemanlar', 'Kirala veya satın al; eleman tutup günlük otomatik kazancını büyüt', (body) => {
+      BUSINESSES.forEach(b => {
+        const owned = S.businesses[b.id];
+        const lockedUni = b.reqUni && !S.uni[b.reqUni];
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 flex flex-col gap-1.5';
+        if (!owned) {
+          card.innerHTML = `
+            <div class="flex justify-between items-center">
+              <div><div class="text-xs font-extrabold text-white">${b.name}</div><div class="text-[10px] text-slate-400">Taban: ₺${b.baseDaily}/gün · Eleman: ${b.empRole}</div></div>
+              ${lockedUni ? '<span class="text-[10px] text-rose-300 font-bold">Eczacılık Şart</span>' : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-act="rent" class="task-btn py-1.5 text-[10px] font-bold text-sky-300" ${lockedUni || S.cash < b.rentMonthly ? 'disabled' : ''}>Kirala (₺${b.rentMonthly}/ay)</button>
+              <button data-act="buy" class="task-btn py-1.5 text-[10px] font-bold text-amber-300" ${lockedUni || S.cash < b.buyPrice ? 'disabled' : ''}>Satın Al (₺${b.buyPrice.toLocaleString('tr-TR')})</button>
+            </div>
+          `;
+          card.querySelector('[data-act="rent"]').addEventListener('click', () => {
+            S.cash -= b.rentMonthly; S.businesses[b.id] = { mode: 'rent', employees: 0 }; addLog(`${b.name} kiralandı.`); saveState(); sfxCoin(); renderAll(); openBusinessModal();
+          });
+          card.querySelector('[data-act="buy"]').addEventListener('click', () => {
+            S.cash -= b.buyPrice; S.businesses[b.id] = { mode: 'buy', employees: 0 }; S.rep += 90; addLog(`${b.name} satın alındı!`); saveState(); sfxCoin(); renderAll(); openBusinessModal();
+          });
+        } else {
+          card.innerHTML = `
+            <div class="flex justify-between items-center">
+              <div><div class="text-xs font-extrabold text-emerald-300">${b.name} (${owned.mode === 'buy' ? 'Senin' : 'Kiralık'})</div><div class="text-[10px] text-slate-300">Eleman (${b.empRole}): ${owned.employees}/${b.maxEmp} • Net +₺${b.baseDaily + owned.employees * (b.empGain - b.empCost)}/gün</div></div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-act="hire" class="task-btn py-1.5 text-[10px] font-bold text-emerald-300" ${owned.employees >= b.maxEmp ? 'disabled' : ''}>+1 ${b.empRole}</button>
+              <button data-act="fire" class="task-btn py-1.5 text-[10px] font-bold text-rose-300" ${owned.employees <= 0 ? 'disabled' : ''}>-1 Çıkar</button>
+            </div>
+            <button data-act="close" class="task-btn w-full py-1 text-[10px] font-bold text-slate-300 hover:text-rose-300">${owned.mode === 'buy' ? `Devret / Sat (+₺${Math.round(b.buyPrice * 0.7).toLocaleString('tr-TR')})` : 'Kiralamayı İptal Et / Kapat'}</button>
+          `;
+          card.querySelector('[data-act="hire"]').addEventListener('click', () => { owned.employees++; addLog(`${b.name} için +1 ${b.empRole} işe alındı.`); saveState(); renderAll(); openBusinessModal(); });
+          card.querySelector('[data-act="fire"]').addEventListener('click', () => { owned.employees--; saveState(); renderAll(); openBusinessModal(); });
+          card.querySelector('[data-act="close"]').addEventListener('click', () => {
+            if (owned.mode === 'buy') { const refund = Math.round(b.buyPrice * 0.7); addCash(refund); addLog(`${b.name} devredildi (+₺${refund.toLocaleString('tr-TR')}).`); }
+            else addLog(`${b.name} kiralama sözleşmesi sonlandırıldı.`);
+            delete S.businesses[b.id]; saveState(); renderAll(); openBusinessModal();
+          });
+        }
+        body.appendChild(card);
+      });
+    });
+  }
+
+  function renderEdu() {
+    const el = document.getElementById('eduList');
+    el.innerHTML = '';
+    const sch = getSchoolStage();
+    const schoolCard = document.createElement('div');
+    schoolCard.className = 'bg-slate-900/80 border border-sky-500/40 rounded-xl p-2.5 flex flex-col gap-2';
+    schoolCard.innerHTML = `
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-extrabold text-sky-300">Okul: ${sch.label}</div>
+          <div class="text-[10px] text-slate-400">Not Ort: ${S.gpa}/100 • ${sch.done ? 'Mezun! Kurslarda %20 indirim.' : `${S.schoolDays}/30 gün • Burs için ≥70 not`}</div>
+        </div>
+        <span class="text-[10px] font-black px-2 py-0.5 rounded bg-sky-500/15 text-sky-200 tabular-nums">${sch.done ? 'Mezun ✓' : `${S.schoolDays}/30`}</span>
+      </div>
+      <button id="goSchoolBtn" class="task-btn w-full py-1.5 text-[11px] font-bold text-sky-200" ${sch.done || S.schoolToday || S.energy < 18 || S.prison.daysLeft > 0 || gameOver ? 'disabled' : ''}>
+        ${sch.done ? 'Lise Diploması Alındı' : S.schoolToday ? 'Bugün Okula Gittin' : 'Okula Git (-18 Enerji · 300 dk)'}
+      </button>
+    `;
+    el.appendChild(schoolCard);
+    const goBtn = schoolCard.querySelector('#goSchoolBtn');
+    if (goBtn) {
+      goBtn.addEventListener('click', () => {
+        if (sch.done || S.schoolToday || S.energy < 18) return;
+        S.energy -= 18; S.hunger -= 6; S.schoolDays++; S.schoolToday = true; S.gpa = Math.min(100, S.gpa + 2); S.rep += 4;
+        if (S.schoolDays === 30) { S.rep += 100; S.morale += 25; addLog('🎓 Lise Diplomasını aldın (+100 ★, kurslarda %20 indirim).'); showToast('Lise Diploması!'); }
+        else addLog(`📚 Okula gittin (${S.schoolDays}/30 gün).`);
+        advanceTime(300); saveState(); sfxClick(); renderAll();
+      });
+    }
+
+    const disc = sch.done ? 0.8 : 1;
+    const hCert = document.createElement('div');
+    hCert.className = 'text-[10px] font-black uppercase tracking-wider text-amber-300 mt-1 px-1';
+    hCert.textContent = 'Belgeler & Ehliyetler';
+    el.appendChild(hCert);
+    EDUCATIONS.forEach(c => {
+      const owned = !!S.edu[c.id];
+      const lockedAge = c.minAge && S.age < c.minAge;
+      const lockedPrev = c.reqEdu && !S.edu[c.reqEdu];
+      const price = Math.round(c.cost * disc);
+      const canAfford = S.cash >= price;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = owned || lockedAge || lockedPrev || !canAfford || gameOver || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${c.name}</div><div class="text-[10px] text-slate-400 leading-snug">${lockedAge ? `${c.minAge} yaş gerekli` : c.desc}</div></div>
+        <div class="shrink-0 px-2 py-0.5 rounded-lg bg-slate-900 text-[11px] font-black ${owned ? 'text-emerald-400' : 'text-sky-300'} tabular-nums">${owned ? 'Alındı ✓' : `₺${price.toLocaleString('tr-TR')}`}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (owned || lockedAge || !canAfford) return;
+        S.cash -= price; S.edu[c.id] = true; S.rep += 30; S.morale += 12;
+        addLog(`Belge alındı: ${c.name}!`); showToast(`${c.name} alındı!`);
+        saveState(); sfxCoin(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+
+    const hUni = document.createElement('div');
+    hUni.className = 'text-[10px] font-black uppercase tracking-wider text-purple-300 mt-1 px-1';
+    hUni.textContent = 'Üniversite Bölümleri (18+ & Lise)';
+    el.appendChild(hUni);
+    UNI_MAJORS.forEach(m => {
+      const owned = !!S.uni[m.id];
+      const locked = !sch.done || S.age < 18;
+      const canAfford = S.cash >= m.cost;
+      const btn = document.createElement('button');
+      btn.className = 'task-btn w-full text-left px-3 py-2 flex items-center justify-between gap-2';
+      btn.disabled = owned || locked || !canAfford || gameOver || S.prison.daysLeft > 0;
+      btn.innerHTML = `
+        <div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${m.name}</div><div class="text-[10px] text-slate-400 leading-snug">${locked ? '18 Yaş + Lise Diploması gerekli' : m.perk}</div></div>
+        <div class="shrink-0 px-2 py-0.5 rounded-lg bg-slate-900 text-[11px] font-black ${owned ? 'text-emerald-400' : 'text-purple-300'} tabular-nums">${owned ? 'Mezun ✓' : `₺${m.cost.toLocaleString('tr-TR')}`}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (owned || locked || !canAfford) return;
+        S.cash -= m.cost; S.uni[m.id] = true; S.rep += m.rep; S.morale += 20;
+        addLog(`🎓 Üniversite mezuniyeti: ${m.name}!`); showToast(`${m.name} mezunu oldun!`);
+        saveState(); sfxCoin(); renderAll();
+      });
+      el.appendChild(btn);
+    });
+  }
+
+  function renderBank() {
+    const el = document.getElementById('bankPane');
+    const watchBonus = (S.upgrades.watch2 ? 5000 : 0) + (S.upgrades.watch1 ? 1000 : 0);
+    const maxLoan = Math.round((500 + S.rep * 25 + watchBonus) * (S.uni.biz ? 1.15 : 1));
+    const fmtDiff = (cur, prev) => {
+      const d = Math.round((cur - prev) * 100) / 100;
+      return `<span class="${d >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${d >= 0 ? '+' : ''}${d}</span>`;
+    };
+    el.innerHTML = `
+      <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-emerald-300">Vadeli Hesap (+%4/gün)</span><span class="text-xs font-black text-white tabular-nums">₺${Math.round(S.bank.deposit).toLocaleString('tr-TR')}</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="depBtn" class="task-btn py-1.5 text-[11px] font-bold text-emerald-300">+₺500 Yatır</button><button id="wdBtn" class="task-btn py-1.5 text-[11px] font-bold text-amber-300">-₺500 Çek</button></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-rose-500/30 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex justify-between items-center"><span class="text-xs font-extrabold text-rose-300">Kredi (+%6 faiz/gün)</span><span class="text-xs font-black text-white tabular-nums">Borç: ₺${Math.round(S.bank.debt).toLocaleString('tr-TR')}</span></div>
+        <div class="text-[10px] text-slate-400">Limit: ₺${maxLoan.toLocaleString('tr-TR')}</div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="loanBtn" class="task-btn py-1.5 text-[11px] font-bold text-sky-300">₺500 Çek</button><button id="payDebtBtn" class="task-btn py-1.5 text-[11px] font-bold text-emerald-300">₺500 Öde</button></div>
+      </div>
+
+      <div class="text-[10px] font-black uppercase tracking-wider text-amber-300 px-1 flex justify-between">
+        <span>Borsa (Altın / Döviz / Kripto)</span>
+        <span class="text-emerald-400">${S.bank.liveSynced ? 'Canlı Kur ✓' : 'Yükleniyor'}</span>
+      </div>
+
+      <div class="bg-slate-900/80 border border-amber-500/30 rounded-xl p-2 flex flex-col gap-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="font-bold text-amber-300">Gram Altın (${S.bank.goldQty})</span><span>₺${S.bank.goldPrice.toLocaleString('tr-TR')} (${fmtDiff(S.bank.goldPrice, S.bank.goldPrev)})</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="buyGoldBtn" class="task-btn py-1 font-bold text-amber-300">1 gr Al</button><button id="sellGoldBtn" class="task-btn py-1 font-bold text-emerald-300">1 gr Sat</button></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-sky-500/30 rounded-xl p-2 flex flex-col gap-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="font-bold text-sky-300">Dolar ($${S.bank.usdQty})</span><span>₺${S.bank.usdPrice} (${fmtDiff(S.bank.usdPrice, S.bank.usdPrev)})</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="buyUsdBtn" class="task-btn py-1 font-bold text-sky-300">$10 Al</button><button id="sellUsdBtn" class="task-btn py-1 font-bold text-emerald-300">$10 Sat</button></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-indigo-500/30 rounded-xl p-2 flex flex-col gap-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="font-bold text-indigo-300">Euro (€${S.bank.eurQty})</span><span>₺${S.bank.eurPrice} (${fmtDiff(S.bank.eurPrice, S.bank.eurPrev)})</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="buyEurBtn" class="task-btn py-1 font-bold text-indigo-300">€10 Al</button><button id="sellEurBtn" class="task-btn py-1 font-bold text-emerald-300">€10 Sat</button></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-orange-500/30 rounded-xl p-2 flex flex-col gap-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="font-bold text-orange-300">Bitcoin (${S.bank.btcQty.toFixed(3)})</span><span>₺${S.bank.btcPrice.toLocaleString('tr-TR')}</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="buyBtcBtn" class="task-btn py-1 font-bold text-orange-300">0.005 Al</button><button id="sellBtcBtn" class="task-btn py-1 font-bold text-emerald-300">0.005 Sat</button></div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-cyan-500/30 rounded-xl p-2 flex flex-col gap-1.5 text-[11px]">
+        <div class="flex justify-between"><span class="font-bold text-cyan-300">Ethereum (${S.bank.ethQty.toFixed(2)})</span><span>₺${S.bank.ethPrice.toLocaleString('tr-TR')}</span></div>
+        <div class="grid grid-cols-2 gap-1.5"><button id="buyEthBtn" class="task-btn py-1 font-bold text-cyan-300">0.05 Al</button><button id="sellEthBtn" class="task-btn py-1 font-bold text-emerald-300">0.05 Sat</button></div>
+      </div>
+    `;
+
+    el.querySelector('#depBtn').addEventListener('click', () => {
+      if (S.cash < 500) return sfxErr(), showToast('En az ₺500 gerekli');
+      S.cash -= 500; S.bank.deposit += 500; sfxClick(); saveState(); renderAll();
+    });
+    el.querySelector('#wdBtn').addEventListener('click', () => {
+      if (S.bank.deposit < 500) return sfxErr(), showToast('Vadeli hesapta ₺500 yok');
+      S.bank.deposit -= 500; S.cash += 500; sfxClick(); saveState(); renderAll();
+    });
+    el.querySelector('#loanBtn').addEventListener('click', () => {
+      if (S.bank.debt + 500 > maxLoan) return sfxErr(), showToast('Kredi limitin doldu!');
+      S.bank.debt += 500; S.cash += 500; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#payDebtBtn').addEventListener('click', () => {
+      const p = Math.min(500, S.bank.debt);
+      if (p <= 0 || S.cash < p) return sfxErr();
+      S.cash -= p; S.bank.debt -= p; sfxClick(); saveState(); renderAll();
+    });
+    el.querySelector('#buyGoldBtn').addEventListener('click', () => {
+      if (S.cash < S.bank.goldPrice) return sfxErr(), showToast('Nakit yetersiz');
+      S.cash -= S.bank.goldPrice; S.bank.goldQty++; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#sellGoldBtn').addEventListener('click', () => {
+      if (S.bank.goldQty < 1) return sfxErr();
+      S.bank.goldQty--; S.cash += S.bank.goldPrice; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#buyUsdBtn').addEventListener('click', () => {
+      const c = Math.round(S.bank.usdPrice * 10);
+      if (S.cash < c) return sfxErr(), showToast('Nakit yetersiz');
+      S.cash -= c; S.bank.usdQty += 10; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#sellUsdBtn').addEventListener('click', () => {
+      if (S.bank.usdQty < 10) return sfxErr();
+      S.bank.usdQty -= 10; S.cash += Math.round(S.bank.usdPrice * 10); sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#buyEurBtn').addEventListener('click', () => {
+      const c = Math.round(S.bank.eurPrice * 10);
+      if (S.cash < c) return sfxErr(), showToast('Nakit yetersiz');
+      S.cash -= c; S.bank.eurQty += 10; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#sellEurBtn').addEventListener('click', () => {
+      if (S.bank.eurQty < 10) return sfxErr();
+      S.bank.eurQty -= 10; S.cash += Math.round(S.bank.eurPrice * 10); sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#buyBtcBtn').addEventListener('click', () => {
+      const c = Math.round(S.bank.btcPrice * 0.005);
+      if (S.cash < c) return sfxErr(), showToast(`₺${c.toLocaleString('tr-TR')} gerekli`);
+      S.cash -= c; S.bank.btcQty = Math.round((S.bank.btcQty + 0.005) * 1000) / 1000; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#sellBtcBtn').addEventListener('click', () => {
+      if (S.bank.btcQty < 0.005) return sfxErr();
+      S.bank.btcQty = Math.max(0, Math.round((S.bank.btcQty - 0.005) * 1000) / 1000);
+      S.cash += Math.round(S.bank.btcPrice * 0.005); sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#buyEthBtn').addEventListener('click', () => {
+      const c = Math.round(S.bank.ethPrice * 0.05);
+      if (S.cash < c) return sfxErr(), showToast(`₺${c.toLocaleString('tr-TR')} gerekli`);
+      S.cash -= c; S.bank.ethQty = Math.round((S.bank.ethQty + 0.05) * 100) / 100; sfxCoin(); saveState(); renderAll();
+    });
+    el.querySelector('#sellEthBtn').addEventListener('click', () => {
+      if (S.bank.ethQty < 0.05) return sfxErr();
+      S.bank.ethQty = Math.max(0, Math.round((S.bank.ethQty - 0.05) * 100) / 100);
+      S.cash += Math.round(S.bank.ethPrice * 0.05); sfxCoin(); saveState(); renderAll();
+    });
+  }
+
+  function renderAll() {
+    const wd = getWorldDate();
+    const gLabel = S.gender === 'Diğer' ? '' : ` (${S.gender})`;
+    const season = getSeason();
+    document.getElementById('profileChip').textContent = `${S.playerName}${gLabel} • ${S.age} Yaş`;
+    document.getElementById('seasonChip').textContent = `${season.icon} ${season.name}`;
+    document.getElementById('dayTxt').textContent = formatDateTR(wd);
+    document.getElementById('clockTxt').textContent = formatTimeTR(wd);
+    document.getElementById('housingBadge').textContent = getActiveHousing().name;
+    document.getElementById('cashVal').textContent = S.cash.toLocaleString('tr-TR');
+    document.getElementById('repVal').textContent = S.rep.toLocaleString('tr-TR');
+    const totalDebt = Math.round(S.bank.debt + S.justiceDebt.remaining);
+    document.getElementById('debtVal').textContent = totalDebt.toLocaleString('tr-TR');
+    document.getElementById('debtPill').classList.toggle('hidden', totalDebt <= 0);
+    document.getElementById('wantedVal').textContent = S.wanted;
+    document.getElementById('wantedPill').classList.toggle('hidden', S.wanted <= 0);
+
+    // Hide Banka tab under 18
+    const bankTabBtn = document.getElementById('bankTabBtn');
+    const isAdult = S.age >= 18;
+    bankTabBtn.classList.toggle('hidden', !isAdult);
+    if (!isAdult && bankTabBtn.classList.contains('active')) {
+      document.querySelector('[data-sub="needs"]').click();
+    }
+
+    // Bars & summaries
+    document.getElementById('hpVal').textContent = S.hp;
+    document.getElementById('hgVal').textContent = S.hunger;
+    document.getElementById('enVal').textContent = S.energy;
+    document.getElementById('mrVal').textContent = S.morale;
+    document.getElementById('hpBar').style.width = `${S.hp}%`;
+    document.getElementById('hgBar').style.width = `${S.hunger}%`;
+    document.getElementById('enBar').style.width = `${S.energy}%`;
+    document.getElementById('mrBar').style.width = `${S.morale}%`;
+    document.getElementById('muteBtn').textContent = S.muted ? '🔇' : '🔊';
+    document.getElementById('bannerAd').classList.toggle('hidden', S.noAds);
+
+    const { cur, next, pct } = getRankInfo();
+    document.getElementById('rankBadge').textContent = cur.name;
+    document.getElementById('nextRankTxt').textContent = next.name;
+    document.getElementById('rankBar').style.width = `${pct}%`;
+    document.getElementById('totalEarnedTxt').textContent = `₺${S.totalEarned.toLocaleString('tr-TR')}`;
+    document.getElementById('rankTargetTxt').textContent = `₺${next.min.toLocaleString('tr-TR')}`;
+    document.getElementById('netWorthVal').textContent = `₺${getNetWorth().toLocaleString('tr-TR')}`;
+    document.getElementById('passiveVal').textContent = `₺${getDailyPassiveNet().toLocaleString('tr-TR')}/g`;
+    document.getElementById('trustVal').textContent = `${S.merchantTrust}/100`;
+
+    // Justice card
+    const jc = document.getElementById('justiceCard');
+    const showJustice = S.wanted > 0 || S.justiceDebt.remaining > 0 || S.recordDays > 0;
+    jc.classList.toggle('hidden', !showJustice);
+    if (showJustice) {
+      const jd = S.justiceDebt;
+      document.getElementById('justiceTitle').textContent = jd.remaining > 0 ? 'Adli Borç & Taksit' : S.wanted > 0 ? 'Polis Aranma Kararı' : 'Sabıka Kaydı';
+      document.getElementById('justiceBadge').textContent = jd.remaining > 0 ? `₺${Math.round(jd.remaining).toLocaleString('tr-TR')}` : S.wanted > 0 ? `%${S.wanted}` : `${S.recordDays}g`;
+      let desc = '';
+      if (jd.remaining > 0) {
+        if (jd.installmentLeft > 0) desc = `Taksit: ${jd.installmentLeft} ay • ₺${jd.installmentAmount}/ay (${jd.nextDueDays}g kaldı).`;
+        else if (jd.graceDays > 0) desc = `Faizsiz süre: ${jd.graceDays} gün. Sonra günlük %2 faiz.`;
+        else desc = `Süre doldu! Günlük %2 gecikme faizi işliyor.`;
+      } else if (S.wanted > 0) {
+        desc = `Aranma: %${S.wanted}. ${10 - S.daysSinceCrime} gün temiz kalınca %5 düşer.`;
+      } else {
+        desc = `Sicilin temizlenmesine ${S.recordDays} gün kaldı.`;
+      }
+      document.getElementById('justiceDesc').textContent = desc;
+      document.getElementById('openJusticeBtn').classList.toggle('hidden', jd.remaining <= 0);
+    }
+
+    // Prison modal sync
+    const pm = document.getElementById('prisonModal');
+    if (S.prison.daysLeft > 0) {
+      pm.classList.remove('hidden');
+      document.getElementById('prisonReason').textContent = S.prison.reason;
+      document.getElementById('prDaysLeft').textContent = S.prison.daysLeft;
+      document.getElementById('prGoodBeh').textContent = `${S.prison.goodBehavior || 0}%`;
+      const est = Math.max(0, S.prison.servedDays * 100 - (S.prison.workshopCredit || 0));
+      document.getElementById('prDebtEst').textContent = `₺${est.toLocaleString('tr-TR')}`;
+      document.getElementById('prEventBox').classList.toggle('hidden', !S.prison.eventPending);
+      const bailBtn = document.getElementById('prBailBtn');
+      const bailCost = Math.round(S.prison.daysLeft * 260 * (S.uni.law ? 0.6 : 1));
+      if (S.age >= 18 && S.bank.deposit >= bailCost && S.prison.daysLeft > 0) {
+        bailBtn.classList.remove('hidden');
+        bailBtn.textContent = `Bankadan Kefalet Öde & Çık (₺${bailCost.toLocaleString('tr-TR')}${S.uni.law ? ' • Hukuk %40 ind.' : ''})`;
+        bailBtn.onclick = () => {
+          S.bank.deposit -= bailCost;
+          S.prison = { daysLeft: 0, servedDays: 0, workshopCredit: 0, goodBehavior: 0, reason: '', eventPending: false };
+          addLog(`⚖️ Kefalet ödenerek tahliye oldun (-₺${bailCost.toLocaleString('tr-TR')} bankadan).`);
+          saveState(); sfxCoin(); renderAll();
+        };
+      } else bailBtn.classList.add('hidden');
+    } else pm.classList.add('hidden');
+
+    const hasClaim = S.quests.some(q => !q.claimed && q.progress >= q.target);
+    document.getElementById('questDot').classList.toggle('hidden', !hasClaim);
+
+    const logEl = document.getElementById('logList');
+    logEl.innerHTML = '';
+    S.logs.forEach(line => {
+      const p = document.createElement('div');
+      p.className = 'text-slate-300 border-b border-slate-800/70 pb-1 last:border-none';
+      p.textContent = line;
+      logEl.appendChild(p);
+    });
+
+    renderWork();
+    renderNeeds();
+    renderStock();
+    renderUpgrades();
+    renderEstate();
+    renderEdu();
+    renderBank();
+    renderEventBox();
+  }
+
+  // Column 2 sub-tabs
+  const paneMap = { needs: 'needsList', stock: 'stockPane', upgrades: 'upgradeList', estate: 'estatePane', edu: 'eduList', bank: 'bankPane' };
+  document.querySelectorAll('.sub-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      Object.values(paneMap).forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('hidden'); el.classList.remove('flex');
+      });
+      const active = document.getElementById(paneMap[btn.dataset.sub]);
+      active.classList.remove('hidden'); active.classList.add('flex');
+    });
+  });
+
+  // Prison bulk mode UI
+  const modeDesc = {
+    work: 'Her gün çıkış borcundan ₺30 düşer, Terzi XP ve iyi hal puanı kazandırır.',
+    read: 'Her gün +5 Moral, +3 Saygınlık ve iyi hal puanı kazandırır.',
+    rest: 'Sadece günleri hızla geçirir.'
+  };
+  document.querySelectorAll('.pmode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      prisonMode = btn.dataset.pmode;
+      document.querySelectorAll('.pmode-btn').forEach(b => { b.classList.remove('border-amber-400', 'bg-amber-500/20'); });
+      btn.classList.add('border-amber-400', 'bg-amber-500/20');
+      document.getElementById('prModeDesc').textContent = modeDesc[prisonMode];
+      sfxClick();
+    });
+  });
+  document.querySelectorAll('.pstep-btn').forEach(btn => {
+    btn.addEventListener('click', () => stepPrisonDays(prisonMode, btn.dataset.pstep));
+  });
+  document.getElementById('prEvCalmBtn').addEventListener('click', () => {
+    S.prison.eventPending = false;
+    S.prison.goodBehavior = Math.min(100, (S.prison.goodBehavior || 0) + 15);
+    addLog('Koğuşta sakin kaldın (+15 İyi Hal).');
+    saveState(); renderAll();
+  });
+  document.getElementById('prEvFightBtn').addEventListener('click', () => {
+    S.prison.eventPending = false;
+    S.prison.daysLeft += 2; S.prison.servedDays += 2;
+    addLog('Koğuş tartışmasına karıştın (+2 gün ek ceza).');
+    saveState(); sfxErr(); renderAll();
+  });
+
+  // Generic modal helpers
+  const modalOverlay = document.getElementById('modalOverlay');
+  function openModal(title, sub, fn) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalSub').textContent = sub;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = ''; fn(body);
+    modalOverlay.classList.remove('hidden');
+  }
+  document.getElementById('modalCloseBtn').addEventListener('click', () => modalOverlay.classList.add('hidden'));
+  modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) modalOverlay.classList.add('hidden'); });
+
+  // Quests
+  document.getElementById('openQuestBtn').addEventListener('click', () => {
+    openModal('Günlük Görevler', 'Her gün yenilenen ücretsiz görev sistemi', (body) => {
+      S.quests.forEach(q => {
+        const ready = !q.claimed && q.progress >= q.target;
+        const row = document.createElement('div');
+        row.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 flex items-center justify-between gap-2';
+        row.innerHTML = `<div><div class="text-xs font-bold text-white">${q.title}</div><div class="text-[10px] text-slate-400">${q.progress} / ${q.target} • Ödül: ₺${q.reward}</div></div>`;
+        const b = document.createElement('button');
+        b.className = `px-3 py-1.5 rounded-lg text-[11px] font-extrabold ${q.claimed ? 'bg-slate-800 text-slate-500' : ready ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-400'}`;
+        b.textContent = q.claimed ? 'Alındı' : ready ? 'Al' : 'Sürüyor';
+        if (ready) b.addEventListener('click', () => { q.claimed = true; addCash(q.reward); sfxCoin(); saveState(); renderAll(); modalOverlay.classList.add('hidden'); showToast(`+₺${q.reward}`); });
+        row.appendChild(b); body.appendChild(row);
+      });
+    });
+  });
+
+  // 3-tab Leaderboard
+  function renderLeaderboardModal() {
+    openModal('Global Sıralama (3 Sekme)', 'Play Store sürümünde Firebase Firestore ile gerçek oyuncular listelenir', (body) => {
+      const tabs = document.createElement('div');
+      tabs.className = 'grid grid-cols-3 gap-1.5 mb-2';
+      [['netWorth', 'Net Servet'], ['rep', 'Saygınlık ★'], ['speed', 'Hız Rekoru']].forEach(([k, label]) => {
+        const t = document.createElement('button');
+        t.className = `task-btn py-1.5 text-[11px] font-bold ${lbTab === k ? 'bg-sky-400 text-slate-950 border-none' : 'text-slate-200'}`;
+        t.textContent = label;
+        t.addEventListener('click', () => { lbTab = k; renderLeaderboardModal(); });
+        tabs.appendChild(t);
+      });
+      body.appendChild(tabs);
+
+      const me = { name: `${S.playerName} (${S.age} Yaş)`, netWorth: Math.max(S.bestCash, getNetWorth()), rep: S.rep, day: S.day, clean: S.totalArrests === 0, me: true };
+      const list = [...MOCK_LB.map(x => ({ ...x, me: false })), me];
+      if (lbTab === 'netWorth') list.sort((a, b) => b.netWorth - a.netWorth);
+      else if (lbTab === 'rep') list.sort((a, b) => b.rep - a.rep);
+      else list.sort((a, b) => (b.netWorth / Math.max(1, b.day)) - (a.netWorth / Math.max(1, a.day)));
+
+      list.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = `rounded-xl px-3 py-2 flex items-center justify-between text-xs font-bold ${p.me ? 'bg-sky-500/20 border border-sky-400/50 text-sky-100' : 'bg-slate-900/70 text-slate-200'}`;
+        const valTxt = lbTab === 'netWorth' ? `₺${p.netWorth.toLocaleString('tr-TR')}` : lbTab === 'rep' ? `★ ${p.rep.toLocaleString('tr-TR')}` : `₺${Math.round(p.netWorth / Math.max(1, p.day)).toLocaleString('tr-TR')}/g`;
+        row.innerHTML = `<span>${idx + 1}. ${p.name}${p.clean ? ' <span class="text-[9px] text-emerald-300">✓ Temiz</span>' : ''}</span><span class="tabular-nums text-emerald-300">${valTxt}</span>`;
+        body.appendChild(row);
+      });
+    });
+  }
+  document.getElementById('openLbBtn').addEventListener('click', renderLeaderboardModal);
+
+  // Justice Debt & Installment modal
+  document.getElementById('openJusticeBtn').addEventListener('click', () => {
+    openModal('Adli Borç & Taksit Yönetimi', 'Erken ödemede indirim yok. 1-6 ay: +%10, her ekstra ay +%2 faiz.', (body) => {
+      const jd = S.justiceDebt;
+      const summary = document.createElement('div');
+      summary.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 text-xs text-slate-200 flex flex-col gap-1';
+      summary.innerHTML = `<div class="flex justify-between"><span>Kalan Adli Borç:</span><strong class="text-rose-300 tabular-nums">₺${Math.round(jd.remaining).toLocaleString('tr-TR')}</strong></div><div class="flex justify-between"><span>Nakit:</span><strong class="text-emerald-300 tabular-nums">₺${S.cash.toLocaleString('tr-TR')}</strong></div>`;
+      body.appendChild(summary);
+
+      const payRow = document.createElement('div');
+      payRow.className = 'grid grid-cols-2 gap-1.5';
+      const p100 = Math.min(100, jd.remaining);
+      const b100 = document.createElement('button');
+      b100.className = 'task-btn py-2 text-xs font-bold text-emerald-300';
+      b100.textContent = `Erken Öde (₺${p100})`;
+      b100.disabled = S.cash < p100 || jd.remaining <= 0;
+      b100.addEventListener('click', () => {
+        S.cash -= p100; jd.remaining = Math.max(0, jd.remaining - p100);
+        if (jd.remaining <= 0) { jd.installmentLeft = 0; jd.installmentMonths = 0; jd.graceDays = 0; }
+        saveState(); renderAll(); modalOverlay.classList.add('hidden'); sfxCoin();
+      });
+      const bAll = document.createElement('button');
+      bAll.className = 'task-btn py-2 text-xs font-bold text-amber-300';
+      bAll.textContent = `Tamamını Kapat`;
+      bAll.disabled = S.cash < jd.remaining || jd.remaining <= 0;
+      bAll.addEventListener('click', () => {
+        S.cash -= Math.round(jd.remaining); jd.remaining = 0; jd.installmentLeft = 0; jd.installmentMonths = 0; jd.graceDays = 0;
+        saveState(); renderAll(); modalOverlay.classList.add('hidden'); sfxCoin();
+      });
+      payRow.appendChild(b100); payRow.appendChild(bAll); body.appendChild(payRow);
+
+      if (jd.remaining > 0 && jd.installmentLeft <= 0) {
+        const box = document.createElement('div');
+        box.className = 'bg-slate-900/80 border border-amber-500/35 rounded-xl p-3 flex flex-col gap-2 mt-1';
+        box.innerHTML = `<div class="text-xs font-extrabold text-amber-300">Taksitlendirme (1–12 Ay)</div><div class="flex justify-between text-[11px]"><label>Vade: <strong id="instM" class="text-white">6 Ay</strong></label><span id="instR" class="text-rose-300 font-bold">+%10</span></div><input id="instRng" type="range" min="1" max="12" value="6" class="w-full accent-amber-400"><div id="instP" class="text-[11px] text-slate-200"></div><button id="instOk" class="task-btn w-full py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs border-none">Taksitlendir</button>`;
+        body.appendChild(box);
+        const rng = box.querySelector('#instRng');
+        const upd = () => {
+          const m = parseInt(rng.value, 10), r = getInstallmentInterestPct(m);
+          const tot = Math.round(jd.remaining * (1 + r / 100)), pm = Math.ceil(tot / m);
+          box.querySelector('#instM').textContent = `${m} Ay`; box.querySelector('#instR').textContent = `+%${r}`;
+          box.querySelector('#instP').textContent = `Toplam: ₺${tot.toLocaleString('tr-TR')} → 30 günde bir ₺${pm.toLocaleString('tr-TR')}`;
+        };
+        rng.addEventListener('input', upd); upd();
+        box.querySelector('#instOk').addEventListener('click', () => {
+          const m = parseInt(rng.value, 10), r = getInstallmentInterestPct(m);
+          const tot = Math.round(jd.remaining * (1 + r / 100)), pm = Math.ceil(tot / m);
+          jd.remaining = tot; jd.installmentMonths = m; jd.installmentLeft = m; jd.installmentAmount = pm; jd.nextDueDays = 30; jd.graceDays = 0;
+          addLog(`Adli borç ${m} ay taksitlendirildi (aylık ₺${pm}).`);
+          saveState(); renderAll(); modalOverlay.classList.add('hidden'); showToast(`${m} ay taksit başladı!`);
+        });
+      }
+    });
+  });
+
+  // Shop / AdMob simulation
+  function openShop() {
+    openModal('Mağaza & Gelir Modeli', 'Play Store AdMob ve uygulama içi satın alma önizlemesi', (body) => {
+      const addItem = (title, desc, btnTxt, onClick) => {
+        const row = document.createElement('div');
+        row.className = 'bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 flex items-center justify-between gap-2';
+        row.innerHTML = `<div><div class="text-xs font-extrabold text-white">${title}</div><div class="text-[10px] text-slate-400">${desc}</div></div>`;
+        const b = document.createElement('button');
+        b.className = 'px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shrink-0';
+        b.textContent = btnTxt; b.addEventListener('click', onClick);
+        row.appendChild(b); body.appendChild(row);
+      };
+      addItem('Ödüllü Reklam İzle', 'Anında +₺150 ve +25 Enerji kazan', 'İzle', () => {
+        modalOverlay.classList.add('hidden');
+        watchAd('Acil Destek Yükleniyor...', () => { addCash(150); S.energy += 25; clampStats(); saveState(); renderAll(); });
+      });
+      addItem('Reklamları Kaldır (Pro)', 'Alt banner ve geçiş reklamlarını kapatır • 79,99 ₺', S.noAds ? 'Aktif' : 'Dene', () => {
+        S.noAds = !S.noAds; saveState(); renderAll(); modalOverlay.classList.add('hidden'); showToast(S.noAds ? 'Pro aktif!' : 'Banner açıldı.');
+      });
+      addItem('Başlangıç Paketi', '₺500 + Tüm barlar %100 • 49,99 ₺', '+₺500', () => {
+        addCash(500); S.hp = 100; S.hunger = 100; S.energy = 100; S.morale = 100;
+        saveState(); renderAll(); modalOverlay.classList.add('hidden'); sfxCoin();
+      });
+    });
+  }
+  document.getElementById('openShopBtn').addEventListener('click', openShop);
+  document.getElementById('bannerRemoveBtn').addEventListener('click', openShop);
+
+  function watchAd(title, cb) {
+    const m = document.getElementById('adModal'), bar = document.getElementById('adBar'), tmr = document.getElementById('adTimer');
+    document.getElementById('adTitle').textContent = title;
+    m.classList.remove('hidden');
+    let elapsed = 0; const total = 1800; bar.style.width = '0%';
+    clearInterval(m._iv);
+    m._iv = setInterval(() => {
+      elapsed += 60; bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+      const left = Math.max(0, Math.ceil((total - elapsed) / 600));
+      tmr.textContent = left > 0 ? `${left} saniye` : 'Tamamlandı!';
+      if (elapsed >= total) { clearInterval(m._iv); setTimeout(() => { m.classList.add('hidden'); sfxCoin(); cb(); }, 150); }
+    }, 60);
+  }
+  document.getElementById('quickAdBtn').addEventListener('click', () => watchAd('+₺150 Destek...', () => { addCash(150); S.energy += 25; clampStats(); saveState(); renderAll(); }));
+  document.getElementById('muteBtn').addEventListener('click', () => { S.muted = !S.muted; saveState(); renderAll(); });
+  document.getElementById('closeUnlock18Btn').addEventListener('click', () => { document.getElementById('unlock18Modal').classList.add('hidden'); sfxCoin(); });
+
+  // Setup modal
+  let selectedGender = S.gender || 'Erkek';
+  const setupModal = document.getElementById('setupModal'), setupNameInput = document.getElementById('setupNameInput');
+  const genderBtns = Array.from(document.querySelectorAll('.gender-btn'));
+  function syncGenderUI() {
+    genderBtns.forEach(b => {
+      const act = b.dataset.gender === selectedGender;
+      b.classList.toggle('border-sky-400', act); b.classList.toggle('bg-sky-500/20', act);
+    });
+  }
+  genderBtns.forEach(b => b.addEventListener('click', () => { selectedGender = b.dataset.gender; syncGenderUI(); sfxClick(); }));
+  function openSetup() {
+    setupNameInput.value = S.profileCreated ? S.playerName : '';
+    selectedGender = S.gender || 'Erkek'; syncGenderUI();
+    setupModal.classList.remove('hidden');
+    setTimeout(() => setupNameInput.focus(), 60);
+  }
+  const setupBirthDay = document.getElementById('setupBirthDay');
+  const setupBirthMonth = document.getElementById('setupBirthMonth');
+  for (let d = 1; d <= 31; d++) {
+    const opt = document.createElement('option'); opt.value = d; opt.textContent = d;
+    setupBirthDay.appendChild(opt);
+  }
+  const NAME_REGEX = /^[a-zA-ZçÇğĞıİöÖşŞüÜ ]+$/;
+
+  document.getElementById('startLifeBtn').addEventListener('click', () => {
+    const cleanName = setupNameInput.value.trim().replace(/\s+/g, ' ');
+    if (cleanName.length < 2 || !NAME_REGEX.test(cleanName)) {
+      sfxErr();
+      showToast('İsim en az 2 harf olmalı; rakam/özel karakter yasak!');
+      return setupNameInput.focus();
+    }
+    const bd = parseInt(setupBirthDay.value, 10) || 1;
+    const bm = parseInt(setupBirthMonth.value, 10) || 1;
+    S.worldTimeMs = Date.UTC(2000, 0, 1, 12, 0, 0);
+    S.birthYear = 1990; S.birthMonth = bm; S.birthDay = bd;
+    S.lastBirthdayYear = (bm === 1 && bd === 1) ? 2000 : 1999;
+    S.age = 10;
+    S.playerName = cleanName; S.gender = selectedGender; S.cash = 0; S.totalEarned = 0; S.profileCreated = true;
+    S.logs = [`${cleanName}, 01/01/2000 12:00'da 10 yaşında ve ₺0 ile hayata başladı.`];
+    setupModal.classList.add('hidden'); sfxCoin(); saveState(); renderAll();
+  });
+
+  // Sosyal Medya & Fenomenlik Modal
+  document.getElementById('openSocialBtn').addEventListener('click', () => {
+    openModal('Sosyal Medya & Fenomenlik', 'Akıllı telefonla içerik üret, 10.000+ takipçide profesyonel ol!', (body) => {
+      const hasPhone = !!(S.upgrades.phone1 || S.upgrades.phone2);
+      if (!hasPhone) {
+        const msg = document.createElement('div');
+        msg.className = 'bg-slate-900/80 border border-amber-500/40 rounded-xl p-4 text-xs text-amber-200 text-center';
+        msg.textContent = 'Sosyal medya hesabı açmak için Market sekmesinden Akıllı Telefon almalısın!';
+        body.appendChild(msg);
+        return;
+      }
+      const mult = (S.upgrades.phone2 ? 1.8 : 1) * (S.upgrades.laptop ? 1.4 : 1) * (S.uni.cons ? 1.5 : 1);
+      const fol = S.social.followers || 0;
+      const tier = fol >= 100000 ? 'Mega Fenomen (+₺650/g)' : fol >= 10000 ? 'Fenomen (+₺180/g)' : fol >= 1000 ? 'İçerik Üretici (+₺35/g)' : 'Yeni Hesap';
+      const card = document.createElement('div');
+      card.className = 'bg-slate-900/80 border border-pink-500/35 rounded-xl p-3 text-xs flex justify-between items-center';
+      card.innerHTML = `<div><div class="font-extrabold text-pink-300">${tier}</div><div class="text-[10px] text-slate-400">Gönderi: ${S.social.posts} · Video: ${S.social.videos}</div></div><div class="text-base font-black text-white tabular-nums">${fol.toLocaleString('tr-TR')}</div>`;
+      body.appendChild(card);
+
+      const postBtn = document.createElement('button');
+      postBtn.className = 'task-btn w-full py-2 text-xs font-bold text-sky-200';
+      postBtn.textContent = 'Fotoğraf / Gönderi Paylaş (-6 Enerji · 30 dk)';
+      postBtn.disabled = S.energy < 6 || S.prison.daysLeft > 0;
+      postBtn.addEventListener('click', () => {
+        S.energy -= 6; S.social.posts++;
+        const gain = Math.round((15 + Math.random() * 45) * mult);
+        S.social.followers += gain; S.rep += 2; S.morale += 4;
+        addLog(`📸 Gönderi paylaştın: +${gain} takipçi!`);
+        advanceTime(30); saveState(); sfxCoin(); renderAll(); document.getElementById('openSocialBtn').click();
+      });
+      body.appendChild(postBtn);
+
+      const vidBtn = document.createElement('button');
+      vidBtn.className = 'task-btn w-full py-2 text-xs font-bold text-pink-200';
+      vidBtn.textContent = 'Video / Reels Çek (-12 Enerji · Viral Şansı!)';
+      vidBtn.disabled = S.energy < 12 || S.prison.daysLeft > 0;
+      vidBtn.addEventListener('click', () => {
+        S.energy -= 12; S.social.videos++;
+        const viral = Math.random() < 0.16;
+        const gain = Math.round((viral ? (800 + Math.random() * 2400) : (60 + Math.random() * 190)) * mult);
+        S.social.followers += gain; S.rep += viral ? 35 : 6;
+        addLog(viral ? `🔥 VİRAL VİDEO! +${gain.toLocaleString('tr-TR')} takipçi!` : `🎬 Video paylaştın: +${gain} takipçi.`);
+        showToast(viral ? `VİRAL! +${gain} takipçi` : `+${gain} takipçi`);
+        advanceTime(60); saveState(); sfxCoin(); renderAll(); document.getElementById('openSocialBtn').click();
+      });
+      body.appendChild(vidBtn);
+
+      const liveBtn = document.createElement('button');
+      liveBtn.className = 'task-btn w-full py-2 text-xs font-bold text-emerald-200';
+      liveBtn.textContent = 'Canlı Yayın Aç (-14 Enerji · Bağış Geliri)';
+      liveBtn.disabled = S.energy < 14 || fol < 200 || S.prison.daysLeft > 0;
+      liveBtn.addEventListener('click', () => {
+        S.energy -= 14;
+        const gift = Math.round((fol * 0.04 + 20) * (0.7 + Math.random() * 0.7));
+        addCash(gift); S.social.followers += Math.round(30 * mult);
+        addLog(`📡 Canlı yayından +₺${gift.toLocaleString('tr-TR')} bağış geldi!`);
+        advanceTime(90); saveState(); sfxCoin(); renderAll(); document.getElementById('openSocialBtn').click();
+      });
+      body.appendChild(liveBtn);
+    });
+  });
+
+  // Siyaset Modal (Muhtar -> Cumhurbaşkanı)
+  document.getElementById('openPolBtn').addEventListener('click', () => {
+    openModal('Siyaset Kariyeri', 'Muhtarlıktan Cumhurbaşkanlığına adım adım yüksel!', (body) => {
+      const hasUni = Object.values(S.uni || {}).some(Boolean);
+      const clean = S.recordDays === 0;
+      const hsDone = S.schoolDays >= 30;
+      POLITICS_LADDER.forEach(p => {
+        const cur = S.politicsLevel === p.level;
+        const done = S.politicsLevel > p.level;
+        const locked = p.level > S.politicsLevel + 1 || S.age < p.minAge || S.rep < p.minRep || (p.minTrust && S.merchantTrust < p.minTrust) || (p.cleanReq && !clean) || (p.reqHighSchool && !hsDone) || (p.reqUniAny && !hasUni);
+        const card = document.createElement('div');
+        card.className = `bg-slate-900/80 border ${cur ? 'border-purple-400' : 'border-slate-700/70'} rounded-xl p-2.5 flex items-center justify-between gap-2`;
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-white">${p.title}</div>
+            <div class="text-[10px] text-slate-400">${p.minAge}+ yaş · ${p.minRep} ★${p.cleanReq ? ' · Temiz Sicil' : ''}${p.reqUniAny ? ' · Üniversite' : ''}${p.reqHighSchool ? ' · Lise' : ''} · +₺${p.salaryDaily}/gün</div>
+          </div>
+          <button class="px-2.5 py-1.5 rounded-lg text-[10px] font-black ${cur ? 'bg-purple-500/30 text-purple-200' : done ? 'bg-emerald-500/20 text-emerald-300' : locked ? 'bg-slate-800 text-slate-500' : 'bg-purple-400 text-slate-950'}" ${cur || done || locked ? 'disabled' : ''}>${cur ? 'Görevdesin' : done ? 'Geçildi' : 'Aday Ol'}</button>
+        `;
+        const b = card.querySelector('button');
+        if (!cur && !done && !locked) {
+          b.addEventListener('click', () => {
+            S.politicsLevel = p.level; S.rep += 80; S.morale += 25;
+            addLog(`🏛️ Tebrikler! Yeni görevin: ${p.title} (+₺${p.salaryDaily}/gün)`);
+            showToast(`${p.title} oldun!`);
+            saveState(); sfxCoin(); renderAll(); document.getElementById('openPolBtn').click();
+          });
+        }
+        body.appendChild(card);
+      });
+    });
+  });
+
+  // Zorunlu Askerlik logic
+  const milModal = document.getElementById('militaryModal');
+  function openMilitaryModal() {
+    milModal.classList.remove('hidden');
+    const isActive = S.military.status === 'active';
+    document.getElementById('milActiveBox').classList.toggle('hidden', !isActive);
+    document.getElementById('milChoiceBox').classList.toggle('hidden', isActive);
+    if (isActive) {
+      document.getElementById('milDaysLeft').textContent = S.military.daysLeft;
+    } else {
+      const hasHighSchool = S.schoolDays >= 30;
+      const canDefer = hasHighSchool && Object.values(S.uni || {}).some(Boolean) && S.age < 28;
+      document.getElementById('milDeferBtn').classList.toggle('hidden', !canDefer);
+      document.getElementById('milPaidBtn').disabled = S.cash < 150000;
+    }
+  }
+  document.getElementById('milNormalBtn').addEventListener('click', () => {
+    S.military = { status: 'active', daysLeft: 180, deferredUntilAge: 0 };
+    addLog('🪖 Normal askerlik görevine başladın (180 gün).');
+    saveState(); openMilitaryModal(); renderAll();
+  });
+  document.getElementById('milPaidBtn').addEventListener('click', () => {
+    if (S.cash < 150000) return sfxErr();
+    S.cash -= 150000;
+    S.military = { status: 'active', daysLeft: 30, deferredUntilAge: 0 };
+    addLog('🪖 Bedelli askerliğe başladın (30 gün, -₺150.000).');
+    saveState(); openMilitaryModal(); renderAll();
+  });
+  document.getElementById('milDeferBtn').addEventListener('click', () => {
+    S.military = { status: 'deferred', daysLeft: 0, deferredUntilAge: 28 };
+    addLog('🎓 Üniversite nedeniyle askerliğin tecil edildi.');
+    milModal.classList.add('hidden'); saveState(); renderAll();
+  });
+  document.querySelectorAll('.mstep-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.mstep;
+      const step = val === 'all' ? S.military.daysLeft : Math.min(Number(val), S.military.daysLeft);
+      S.military.daysLeft -= step;
+      S.hunger = 100; S.hp = 100; S.energy = 100;
+      advanceTime(step * 24 * 60);
+      if (S.military.daysLeft <= 0) {
+        S.military.status = 'done';
+        S.rep += 150; S.morale += 25;
+        milModal.classList.add('hidden');
+        addLog('🎖️ Askerliğini başarıyla tamamladın (+150 ★)!');
+        showToast('Askerlik tamamlandı! +150 ★');
+        sfxCoin();
+      } else {
+        document.getElementById('milDaysLeft').textContent = S.military.daysLeft;
+      }
+      saveState(); renderAll();
+    });
+  });
+
+  // Zamanı İlerlet Modal
+  document.getElementById('fastForwardBtn').addEventListener('click', () => {
+    if (gameOver || S.prison.daysLeft > 0) return;
+    openModal('Zamanı İlerlet', 'Pasif gelirler, mevsimler, kira/fatura ve doğum günleri otomatik işler', (body) => {
+      const opts = [
+        ['+1 Gün İlerlet', 24 * 60],
+        ['+1 Hafta (7 Gün)', 7 * 24 * 60],
+        ['+1 Ay (30 Gün)', 30 * 24 * 60],
+        ['+1 Yıl (365 Gün)', 365 * 24 * 60]
+      ];
+      opts.forEach(([label, mins]) => {
+        const b = document.createElement('button');
+        b.className = 'task-btn w-full py-2.5 text-xs font-black text-sky-200';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          modalOverlay.classList.add('hidden');
+          advanceTime(mins);
+          saveState(); sfxClick(); renderAll();
+        });
+        body.appendChild(b);
+      });
+    });
+  });
+
+  // Gerçek zaman akışı (iş yapılmadığında 1 gerçek sn = 1 oyun sn)
+  setInterval(() => {
+    if (!S.profileCreated || gameOver || S.prison.daysLeft > 0 || navigator.onLine === false) return;
+    const prevDay = Math.floor(S.worldTimeMs / 86400000);
+    S.worldTimeMs += 1000;
+    const curDay = Math.floor(S.worldTimeMs / 86400000);
+    if (curDay > prevDay) {
+      onNewDay();
+      saveState();
+      renderAll();
+    } else {
+      const wd = getWorldDate();
+      document.getElementById('clockTxt').textContent = formatTimeTR(wd);
+    }
+  }, 1000);
+
+  // Reset confirmation
+  const hardReset = () => {
+    const best = S.bestCash, noAds = S.noAds;
+    S = defaultState(); S.bestCash = best; S.noAds = noAds;
+    activeEvent = null; gameOver = false;
+    document.getElementById('gameOverModal').classList.add('hidden');
+    saveState(); renderAll(); openSetup();
+  };
+  const resetConfirmModal = document.getElementById('resetConfirmModal');
+  document.getElementById('resetBtn').addEventListener('click', () => { resetConfirmModal.classList.remove('hidden'); sfxClick(); });
+  document.getElementById('cancelResetBtn').addEventListener('click', () => { resetConfirmModal.classList.add('hidden'); sfxClick(); });
+  resetConfirmModal.addEventListener('click', (e) => { if (e.target === resetConfirmModal) resetConfirmModal.classList.add('hidden'); });
+  document.getElementById('confirmResetBtn').addEventListener('click', () => { resetConfirmModal.classList.add('hidden'); hardReset(); });
+
+  document.getElementById('restartBtn').addEventListener('click', hardReset);
+  document.getElementById('reviveBtn').addEventListener('click', () => watchAd('Toparlanma Desteği...', () => {
+    gameOver = false; S.hp = 65; S.hunger = 65; S.energy = 65; S.morale = 65;
+    document.getElementById('gameOverModal').classList.add('hidden');
+    saveState(); renderAll();
+  }));
+
+  checkOnline();
+  renderAll();
+  fetchLiveRates();
+  if (!S.profileCreated) openSetup();
+})();
+</script>
+</body>
+</html>
